@@ -1,0 +1,659 @@
+# SignalKit: A Unified Deep Learning Library for Signal Processing
+
+**Version:** 0.1.0-alpha
+**Status:** Design Document
+**Date:** June 2026
+
+## 1. Motivation
+
+Deep learning for signal processing is fragmented. Audio researchers use SpeechBrain, RF engineers use TorchSig, biomedical researchers use torch_ecg, and general time-series practitioners use tsai. Each library reinvents dataloading, training loops, and model interfaces. There is no unified framework analogous to Hugging Face Transformers (NLP/vision) or sktime (classical time series) that lets researchers:
+
+1. Swap models across domains with a consistent API
+2. Add new models from literature with minimal boilerplate
+3. Share pretrained weights via a model hub
+4. Run training with modern distributed/mixed-precision support out of the box
+
+SignalKit fills this gap. It provides a task-oriented abstraction layer over PyTorch, with domain-specific signal representations, a registry system for models and datasets, and an Accelerate-based trainer.
+
+## 2. Design Principles
+
+- **Minimal model contract.** A new model is an `nn.Module` whose `forward` returns `{"loss": ..., "logits": ...}`. No framework-specific base class required, though convenience base classes are provided.
+- **Domain-aware, not domain-locked.** Signal representations carry metadata (sample rate, channel layout, complex vs. real). Domain modules provide transforms and loaders. But a model registered for one domain can be tested on another if the tensor shapes are compatible.
+- **Accelerate-native.** Training uses HF Accelerate. No Lightning dependency. Integration with HF Hub, PEFT, DeepSpeed/FSDP is automatic.
+- **Registry-driven extensibility.** Models, datasets, transforms, and metrics are registered via decorators. New papers are integrated by implementing a base class and calling `@register_model(...)`.
+- **sktime-inspired tag system.** Each model declares capabilities via tags: supported tasks, input types (real, complex, multichannel), required transforms, GPU requirements. This enables automated compatibility checking.
+
+## 3. Architecture Overview
+
+```
+signalkit/
+    core/
+        signal.py             # SignalData, SignalMetadata
+        registry.py           # Global model/dataset/transform/metric registry
+        config.py             # BaseConfig dataclass
+        tags.py               # Tag system for capability declaration
+    transforms/
+        common.py             # Shared: windowing, FFT, normalize, resample
+        audio.py              # Mel spectrogram, MFCC, augmentations
+        rf.py                 # IQ normalization, channel impairments
+        biomed.py             # Bandpass, R-peak alignment, montage re-ref
+        pipeline.py           # Composable TransformPipeline
+    data/
+        signal_dataset.py     # BaseSignalDataset (wraps torch Dataset)
+        collators.py          # Domain-aware batch collation
+        audio/                # ESC-50, AudioSet, LibriSpeech loaders
+        rf/                   # Sig53, WidebandSig53, DeepSig loaders
+        biomed/               # PhysioNet (PTB-XL, MIMIC), Chapman loaders
+        timeseries/           # UCR/UEA archive loaders
+    base/
+        classification.py     # BaseSignalClassifier
+        detection.py          # BaseSignalDetector
+        separation.py         # BaseSignalSeparator
+        denoising.py          # BaseSignalDenoiser
+        forecasting.py        # BaseSignalForecaster
+    models/
+        general/              # Domain-agnostic 1D architectures
+            inception_time.py
+            resnet1d.py
+            patch_tst.py
+            tcn.py
+            modern_tcn.py
+            rocket.py
+        audio/
+            ast.py            # Audio Spectrogram Transformer
+            conv_tasnet.py    # Source separation
+            ecapa_tdnn.py     # Speaker verification
+        rf/
+            complex_cnn.py    # Complex-valued CNN for modulation recognition
+            rf_transformer.py # Transformer for wideband detection
+        biomed/
+            ecg_resnet.py     # PTB-XL baseline ResNet
+            eeg_conformer.py  # EEG Conformer (BCI)
+    training/
+        trainer.py            # SignalTrainer (Accelerate-based)
+        callbacks.py          # EarlyStopping, Checkpointing, MetricLogging
+        args.py               # TrainingArguments dataclass
+    evaluation/
+        metrics.py            # Metric registry + domain-specific metrics
+    hub/
+        hub_mixin.py          # push_to_hub / from_pretrained
+        model_card.py         # Auto-generate model cards
+```
+
+## 4. Signal Representation Layer
+
+The fundamental design challenge: signals across domains differ in representation (real vs. complex, single vs. multichannel, with domain-specific metadata). SignalKit addresses this with `SignalData`, a thin wrapper that carries the tensor plus metadata.
+
+```python
+@dataclass
+class SignalMetadata:
+    sample_rate: Optional[float] = None          # Hz
+    num_channels: int = 1
+    is_complex: bool = False                     # True for IQ data
+    duration_seconds: Optional[float] = None
+    domain: Optional[str] = None                 # "audio", "rf", "biomedical", "general"
+    channel_names: Optional[List[str]] = None    # e.g., ["I", "Q"] or EEG electrode names
+    center_frequency: Optional[float] = None     # RF-specific, Hz
+    bandwidth: Optional[float] = None            # RF-specific, Hz
+    extra: Dict[str, Any] = field(default_factory=dict)
+
+class SignalData:
+    tensor: torch.Tensor           # (channels, time) or (channels, time, 2) for complex
+    metadata: SignalMetadata
+    label: Optional[Any] = None    # Classification label, bounding boxes, etc.
+```
+
+Design decisions:
+- Complex signals use interleaved `float32[..., 2]` representation (matches TVM Relax convention and avoids PyTorch complex tensor limitations in older ops).
+- Metadata is optional. A plain tensor works. Metadata enables automatic transform selection and compatibility checking.
+- `SignalData` is not required as model input. Models receive plain tensors. `SignalData` is a dataset/pipeline construct.
+
+## 5. Task-Oriented Base Classes
+
+Each task defines a contract: what `forward` expects and returns. Models subclass these for convenience but can also be raw `nn.Module`s that follow the same return signature.
+
+### 5.1 BaseSignalClassifier
+
+```python
+class BaseSignalClassifier(nn.Module):
+    """Base class for signal classification models."""
+
+    # --- Tag declarations (sktime-style) ---
+    _tags = {
+        "task": "classification",
+        "input_type": "real",           # "real", "complex", "spectrogram"
+        "domains": ["general"],         # compatible domains
+        "multichannel": True,           # accepts multi-channel input
+        "variable_length": False,       # handles variable-length sequences
+    }
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.num_classes = config.num_classes
+
+    def forward(self, signal, labels=None):
+        """
+        Args:
+            signal: (batch, channels, time) or (batch, channels, time, 2) for complex
+            labels: (batch,) integer class labels, optional
+
+        Returns:
+            dict with keys:
+                "loss": scalar loss if labels provided, else None
+                "logits": (batch, num_classes) raw predictions
+        """
+        raise NotImplementedError
+
+    def predict(self, signal):
+        """Convenience: returns class predictions."""
+        with torch.no_grad():
+            logits = self.forward(signal)["logits"]
+            return logits.argmax(dim=-1)
+```
+
+### 5.2 BaseSignalDetector
+
+For detecting signals within a wideband capture (RF), voice activity detection (audio), or QRS complex detection (ECG).
+
+```python
+class BaseSignalDetector(nn.Module):
+    _tags = {"task": "detection"}
+
+    def forward(self, signal, targets=None):
+        """
+        Returns:
+            dict with keys:
+                "loss": scalar if targets provided
+                "detections": list of dicts per batch item, each with
+                    "boxes": (N, 2) start/end indices or (N, 4) time-freq boxes
+                    "scores": (N,) confidence scores
+                    "labels": (N,) class labels
+        """
+        raise NotImplementedError
+```
+
+### 5.3 BaseSignalSeparator
+
+```python
+class BaseSignalSeparator(nn.Module):
+    _tags = {"task": "separation"}
+
+    def forward(self, mixture, sources=None):
+        """
+        Args:
+            mixture: (batch, channels, time) mixed signal
+            sources: (batch, num_sources, channels, time) ground truth, optional
+
+        Returns:
+            dict with keys:
+                "loss": scalar if sources provided (SI-SNR or similar)
+                "estimates": (batch, num_sources, channels, time)
+        """
+        raise NotImplementedError
+```
+
+### 5.4 BaseSignalDenoiser
+
+```python
+class BaseSignalDenoiser(nn.Module):
+    _tags = {"task": "denoising"}
+
+    def forward(self, noisy, clean=None):
+        """
+        Returns:
+            dict with keys:
+                "loss": scalar if clean provided
+                "enhanced": (batch, channels, time) denoised signal
+        """
+        raise NotImplementedError
+```
+
+### 5.5 BaseSignalForecaster
+
+```python
+class BaseSignalForecaster(nn.Module):
+    _tags = {"task": "forecasting"}
+
+    def forward(self, past, future=None):
+        """
+        Args:
+            past: (batch, channels, context_length)
+            future: (batch, channels, prediction_length) ground truth, optional
+
+        Returns:
+            dict with keys:
+                "loss": scalar if future provided
+                "predictions": (batch, channels, prediction_length)
+        """
+        raise NotImplementedError
+```
+
+## 6. Initial Model Selection
+
+Models are chosen based on three criteria: (a) strong empirical results in recent literature, (b) architectural diversity (CNN, Transformer, hybrid), (c) cross-domain applicability.
+
+### 6.1 General / Domain-Agnostic (Priority: implement first)
+
+| Model | Architecture | Paper | Task | Why |
+|-------|-------------|-------|------|-----|
+| InceptionTime | CNN ensemble | Fawaz et al. 2020 | Classification | SOTA on UCR archive, strong baseline across all 1D domains |
+| ResNet1D | Residual CNN | Wang et al. 2017 | Classification | Simple, reliable, fast to train |
+| PatchTST | Patch Transformer | Nie et al. 2023 (ICLR) | Classification + Forecasting | Best balance of accuracy, robustness, and efficiency across domains |
+| TCN | Dilated causal conv | Bai et al. 2018 | All tasks | Causal architecture, good for streaming |
+| ModernTCN | Updated TCN | Luo & Wang 2024 | Classification + Forecasting | Recent improvement over classical TCN |
+| ROCKET/MiniRocket | Random convolution | Dempster et al. 2020/2021 | Classification | Near-SOTA with trivial training time |
+
+### 6.2 Audio-Specific
+
+| Model | Architecture | Paper | Task | Why |
+|-------|-------------|-------|------|-----|
+| AST | Vision Transformer on spectrograms | Gong et al. 2021 | Classification | SOTA audio event classification |
+| Conv-TasNet | Encoder-separator-decoder | Luo & Mesgarani 2019 | Separation | Foundational source separation model |
+| ECAPA-TDNN | 1D-CNN + attention | Desplanques et al. 2020 | Classification (speaker) | SOTA speaker verification |
+
+### 6.3 RF / Communications
+
+| Model | Architecture | Paper | Task | Why |
+|-------|-------------|-------|------|-----|
+| ComplexCNN | Complex-valued CNN | TorchSig / Sig53 baseline | Classification | Operates natively on IQ data |
+| RF-Transformer | Transformer for wideband | TorchSig WBSig53 | Detection | Wideband signal detection + recognition |
+
+### 6.4 Biomedical
+
+| Model | Architecture | Paper | Task | Why |
+|-------|-------------|-------|------|-----|
+| ECG-ResNet | 1D ResNet | Ribeiro et al. 2020 | Classification | Clinical-grade arrhythmia detection |
+| EEG-Conformer | CNN + Transformer | Song et al. 2022 | Classification | SOTA for BCI motor imagery |
+| Medformer | Multi-granularity Transformer | Wang et al. 2024 | Classification | Designed specifically for medical time series |
+
+### Implementation order:
+1. **Phase 1 (core):** InceptionTime, ResNet1D, PatchTST, TCN
+2. **Phase 2 (domain):** AST, Conv-TasNet, ComplexCNN, ECG-ResNet
+3. **Phase 3 (advanced):** ModernTCN, ROCKET, ECAPA-TDNN, EEG-Conformer, Medformer, RF-Transformer
+
+## 7. Dataset / DataLoader Design
+
+### 7.1 BaseSignalDataset
+
+```python
+class BaseSignalDataset(torch.utils.data.Dataset):
+    """Base dataset that returns (signal_tensor, label) or SignalData."""
+
+    _tags = {
+        "domain": "general",
+        "task": "classification",
+        "num_classes": None,
+        "sample_rate": None,
+        "signal_length": None,     # None = variable length
+    }
+
+    def __init__(self, root, split="train", transform=None, download=False):
+        self.root = Path(root)
+        self.split = split
+        self.transform = transform
+        if download:
+            self._download()
+        self._load_metadata()
+
+    def __getitem__(self, idx):
+        signal, label = self._load_sample(idx)
+        if self.transform:
+            signal = self.transform(signal)
+        return {"signal": signal, "labels": label}
+
+    def _load_sample(self, idx):
+        raise NotImplementedError
+
+    def _download(self):
+        raise NotImplementedError
+
+    def _load_metadata(self):
+        raise NotImplementedError
+```
+
+### 7.2 Initial Datasets
+
+| Dataset | Domain | Task | Samples | Classes | Loader Priority |
+|---------|--------|------|---------|---------|----------------|
+| UCR/UEA Archive | General | Classification | Varies | Varies | Phase 1 |
+| ESC-50 | Audio | Classification | 2,000 | 50 | Phase 1 |
+| AudioSet (subset) | Audio | Classification | 2M+ | 527 | Phase 2 |
+| Sig53 | RF | Classification | 5M | 53 | Phase 1 |
+| PTB-XL | Biomedical/ECG | Classification | 21,837 | 5 superclasses | Phase 1 |
+| Chapman | Biomedical/ECG | Classification | 10,646 | 4 | Phase 2 |
+| Speech Commands v2 | Audio | Classification | 105,829 | 35 | Phase 1 |
+
+### 7.3 Domain-Aware Collation
+
+Variable-length signals require padding. Different domains have different padding conventions:
+
+```python
+class SignalCollator:
+    def __init__(self, pad_value=0.0, max_length=None, padding="longest"):
+        self.pad_value = pad_value
+        self.max_length = max_length
+        self.padding = padding  # "longest", "max_length", "none"
+
+    def __call__(self, batch):
+        signals = [item["signal"] for item in batch]
+        labels = torch.tensor([item["labels"] for item in batch])
+
+        if self.padding == "none":
+            signals = torch.stack(signals)
+        else:
+            max_len = self.max_length or max(s.shape[-1] for s in signals)
+            padded = torch.full((len(signals), signals[0].shape[0], max_len),
+                                self.pad_value)
+            attention_mask = torch.zeros(len(signals), max_len, dtype=torch.bool)
+            for i, s in enumerate(signals):
+                length = s.shape[-1]
+                padded[i, :, :length] = s
+                attention_mask[i, :length] = True
+            signals = padded
+
+        return {"signal": signals, "labels": labels,
+                "attention_mask": attention_mask if self.padding != "none" else None}
+```
+
+## 8. Transform Pipeline
+
+Transforms are composable and domain-aware. Shared primitives live in `transforms/common.py`; domain-specific transforms extend them.
+
+### 8.1 Shared Transforms
+
+```
+Resample(target_sr)           # Resample to target sample rate
+Window(size, hop, type)       # Windowing (Hann, Hamming, etc.)
+FFT(n_fft)                    # Short-time Fourier transform
+Normalize(method)             # "zscore", "minmax", "peak"
+RandomCrop(length)            # Random temporal crop
+TimeMask(max_mask)            # SpecAugment-style time masking
+AddNoise(snr_range)           # Add Gaussian noise at random SNR
+```
+
+### 8.2 Domain-Specific Transforms
+
+**Audio:**
+```
+MelSpectrogram(n_mels, n_fft, hop_length)
+MFCC(n_mfcc)
+FrequencyMask(max_mask)       # SpecAugment frequency masking
+TimeStretch(rate_range)
+PitchShift(semitone_range)
+```
+
+**RF:**
+```
+IQNormalize()                 # Normalize IQ to unit power
+AddChannelImpairment(config)  # Phase offset, frequency offset, fading
+ComplexToReal(method)         # "interleave", "concat_iq", "magnitude_phase"
+```
+
+**Biomedical:**
+```
+BandpassFilter(low, high, order)
+NotchFilter(freq, q)         # Powerline noise removal (50/60 Hz)
+BaselineWander(method)       # Baseline drift removal
+ReferenceElectrode(montage)  # Re-reference EEG to common average, etc.
+```
+
+### 8.3 TransformPipeline
+
+```python
+class TransformPipeline:
+    def __init__(self, transforms: List[Callable]):
+        self.transforms = transforms
+
+    def __call__(self, signal):
+        for t in self.transforms:
+            signal = t(signal)
+        return signal
+
+    @classmethod
+    def default_for(cls, domain: str, task: str) -> "TransformPipeline":
+        """Returns a sensible default pipeline for a domain/task pair."""
+        defaults = {
+            ("audio", "classification"): [
+                Resample(16000),
+                Normalize("peak"),
+                MelSpectrogram(n_mels=128, n_fft=1024, hop_length=320),
+            ],
+            ("rf", "classification"): [
+                IQNormalize(),
+                Normalize("zscore"),
+            ],
+            ("biomedical", "classification"): [
+                BandpassFilter(0.5, 40.0),
+                Normalize("zscore"),
+            ],
+        }
+        return cls(defaults.get((domain, task), [Normalize("zscore")]))
+```
+
+## 9. Training Infrastructure
+
+### 9.1 TrainingArguments
+
+```python
+@dataclass
+class TrainingArguments:
+    output_dir: str = "./output"
+    num_epochs: int = 50
+    per_device_train_batch_size: int = 32
+    per_device_eval_batch_size: int = 64
+    learning_rate: float = 1e-3
+    weight_decay: float = 1e-4
+    lr_scheduler_type: str = "cosine"      # "cosine", "linear", "step", "none"
+    warmup_ratio: float = 0.1
+    mixed_precision: Optional[str] = None  # "fp16", "bf16", None
+    gradient_accumulation_steps: int = 1
+    max_grad_norm: float = 1.0
+    logging_steps: int = 50
+    eval_strategy: str = "epoch"           # "epoch", "steps", "no"
+    save_strategy: str = "epoch"
+    save_total_limit: int = 3
+    metric_for_best_model: str = "accuracy"
+    seed: int = 42
+    dataloader_num_workers: int = 4
+    report_to: str = "tensorboard"         # "tensorboard", "wandb", "none"
+    push_to_hub: bool = False
+    hub_model_id: Optional[str] = None
+```
+
+### 9.2 SignalTrainer
+
+The trainer wraps Accelerate and follows the HF Trainer pattern:
+
+- `trainer.train()` runs the full loop
+- `trainer.evaluate()` runs evaluation
+- `trainer.predict(dataset)` returns predictions
+- `trainer.push_to_hub()` uploads to HF Hub
+
+Key methods users can override:
+- `compute_loss(model, batch)` for custom loss logic
+- `create_optimizer()` for custom optimizer
+- `create_scheduler()` for custom schedule
+
+### 9.3 Callbacks
+
+```python
+class EarlyStoppingCallback(TrainerCallback):
+    def __init__(self, patience=5, min_delta=0.0):
+        ...
+
+class MetricLoggingCallback(TrainerCallback):
+    """Logs domain-specific metrics (PESQ, BER, etc.)."""
+    ...
+
+class CheckpointCallback(TrainerCallback):
+    """Saves best model based on metric_for_best_model."""
+    ...
+
+class GradientMonitorCallback(TrainerCallback):
+    """Logs gradient norms, detects vanishing/exploding gradients."""
+    ...
+```
+
+## 10. Model Registry
+
+```python
+# Registration
+@register_model(
+    name="inception_time",
+    domains=["audio", "rf", "biomedical", "general"],
+    tasks=["classification"],
+    paper="https://arxiv.org/abs/1909.04939",
+)
+class InceptionTime(BaseSignalClassifier):
+    ...
+
+# Lookup
+model_cls = signalkit.models.get("inception_time")
+model = model_cls(config)
+
+# List available
+signalkit.models.list(domain="audio", task="classification")
+# -> ["inception_time", "resnet1d", "patch_tst", "ast", ...]
+```
+
+## 11. Evaluation / Metrics
+
+### 11.1 Metric Registry
+
+```python
+@register_metric(name="accuracy", domains=["all"], tasks=["classification"])
+def accuracy(predictions, references):
+    return (predictions == references).float().mean().item()
+
+@register_metric(name="si_snr", domains=["audio"], tasks=["separation"])
+def scale_invariant_snr(estimates, references):
+    ...
+
+@register_metric(name="pesq", domains=["audio"], tasks=["denoising"])
+def pesq_score(enhanced, clean, sample_rate=16000):
+    ...
+```
+
+### 11.2 Standard Metric Sets Per Task
+
+| Task | Default Metrics |
+|------|----------------|
+| Classification | Accuracy, F1 (macro), AUROC, confusion matrix |
+| Detection | mAP, precision, recall at IoU thresholds |
+| Separation | SI-SNR improvement, SDR |
+| Denoising | PESQ, STOI (audio); SNR improvement (general) |
+| Forecasting | MSE, MAE, MASE |
+
+## 12. Hub Integration
+
+Models follow the `huggingface_hub.ModelHubMixin` pattern:
+
+```python
+# Save and upload
+model.save_pretrained("./my_model")
+model.push_to_hub("username/inception-time-ecg-ptbxl")
+
+# Load
+model = InceptionTime.from_pretrained("username/inception-time-ecg-ptbxl")
+```
+
+Model cards are auto-generated with:
+- Model architecture and config
+- Training dataset and transforms used
+- Evaluation metrics
+- Domain and task tags
+- Signal representation details (sample rate, channels, etc.)
+
+## 13. Usage Example (End-to-End)
+
+```python
+import signalkit
+from signalkit.data.biomedical import PTBXLDataset
+from signalkit.models.general import InceptionTime, InceptionTimeConfig
+from signalkit.transforms import TransformPipeline, BandpassFilter, Normalize
+from signalkit.training import SignalTrainer, TrainingArguments
+from signalkit.evaluation import accuracy, f1_macro
+
+# 1. Dataset
+transform = TransformPipeline([
+    BandpassFilter(0.5, 40.0),
+    Normalize("zscore"),
+])
+train_ds = PTBXLDataset(root="./data", split="train", transform=transform, download=True)
+eval_ds = PTBXLDataset(root="./data", split="val", transform=transform)
+
+# 2. Model
+config = InceptionTimeConfig(
+    in_channels=12,          # 12-lead ECG
+    num_classes=5,           # PTB-XL superclasses
+    depth=6,
+    num_filters=32,
+)
+model = InceptionTime(config)
+
+# 3. Training
+args = TrainingArguments(
+    output_dir="./results",
+    num_epochs=50,
+    per_device_train_batch_size=64,
+    learning_rate=1e-3,
+    mixed_precision="fp16",
+)
+trainer = SignalTrainer(
+    model=model,
+    args=args,
+    train_dataset=train_ds,
+    eval_dataset=eval_ds,
+    compute_metrics=lambda p: {
+        "accuracy": accuracy(p.predictions, p.label_ids),
+        "f1_macro": f1_macro(p.predictions, p.label_ids),
+    },
+)
+
+trainer.train()
+trainer.push_to_hub("signalkit/inception-time-ptbxl")
+```
+
+## 14. Roadmap
+
+### Phase 1: Foundation (Weeks 1-4)
+- [ ] Core: SignalData, registry, config, tags
+- [ ] Transforms: common + audio + biomedical basics
+- [ ] Data: BaseSignalDataset, collator, UCR loader, PTB-XL loader, ESC-50 loader
+- [ ] Models: InceptionTime, ResNet1D, PatchTST, TCN
+- [ ] Training: SignalTrainer with Accelerate, basic callbacks
+- [ ] Metrics: accuracy, F1, MSE, MAE
+
+### Phase 2: Domain Expansion (Weeks 5-8)
+- [ ] Models: AST, Conv-TasNet, ComplexCNN, ECG-ResNet
+- [ ] Data: Sig53 loader, Speech Commands loader, Chapman loader
+- [ ] Transforms: RF transforms, advanced audio (SpecAugment)
+- [ ] Metrics: SI-SNR, PESQ, STOI
+- [ ] Hub: push_to_hub / from_pretrained
+
+### Phase 3: Advanced (Weeks 9-12)
+- [ ] Models: ModernTCN, ROCKET, ECAPA-TDNN, EEG-Conformer, Medformer
+- [ ] Data: AudioSet subset, WidebandSig53, UEA archive
+- [ ] Transforms: EEG montage support, advanced RF impairments
+- [ ] Benchmarks: reproduce paper results for each model
+- [ ] Documentation + tutorials
+
+### Phase 4: Publication (Weeks 13-16)
+- [ ] Benchmark suite across all domains
+- [ ] Workshop paper (MLSP / SigPort / NeurIPS workshop)
+- [ ] Pretrained model zoo on HF Hub
+
+## 15. References
+
+### Core Papers (implement these models first)
+1. Fawaz et al. (2020). InceptionTime: Finding AlexNet for Time Series Classification. *Data Mining and Knowledge Discovery*.
+2. Nie et al. (2023). A Time Series is Worth 64 Words: Long-term Forecasting with Transformers. *ICLR 2023*.
+3. Bai et al. (2018). An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling. *arXiv:1803.01271*.
+4. Dempster et al. (2020). ROCKET: Exceptionally fast and accurate time series classification using random convolutional kernels. *Data Mining and Knowledge Discovery*.
+5. Gong et al. (2021). AST: Audio Spectrogram Transformer. *Interspeech 2021*.
+6. Luo & Mesgarani (2019). Conv-TasNet: Surpassing Ideal Time-Frequency Magnitude Masking for Speech Separation. *IEEE/ACM TASLP*.
+7. Ribeiro et al. (2020). Automatic diagnosis of the 12-lead ECG using a deep neural network. *Nature Communications*.
+8. Boegner et al. (2022). Large Scale Radio Frequency Signal Classification (TorchSig). *arXiv:2207.09918*.
+9. Luo & Wang (2024). ModernTCN: A Modern Pure Convolution Structure for General Time Series Analysis. *ICLR 2024*.
+10. Wang et al. (2024). Medformer: A Multi-Granularity Patching Transformer for Medical Time-Series Classification. *NeurIPS 2024*.
