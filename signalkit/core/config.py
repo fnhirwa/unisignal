@@ -2,48 +2,99 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional, TypeVar, Union
+
+CONFIG_NAME = "config.json"
+
+C = TypeVar("C", bound="BaseConfig")
 
 
 @dataclass
 class BaseConfig:
     """Base configuration that all model configs inherit from.
 
-    Provides serialization (to/from JSON) and HF Hub compatibility.
+    Provides JSON (de)serialization, validation and HF Hub compatibility.
+    Subclasses set ``model_type`` to the registry name of the model they
+    configure; it is written to ``config.json`` so `AutoModel` can rebuild
+    the right class.
+
+    Override ``validate`` to check invariants; it runs after ``__init__``.
     """
+
+    model_type: ClassVar[Optional[str]] = None
 
     # Common fields across all models
     in_channels: int = 1
     num_classes: Optional[int] = None
 
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self) -> None:
+        """Check field invariants. Raise ``ValueError`` on bad values."""
+        if self.in_channels is not None and self.in_channels < 1:
+            raise ValueError(f"in_channels must be >= 1, got {self.in_channels}")
+        if self.num_classes is not None and self.num_classes < 1:
+            raise ValueError(f"num_classes must be >= 1, got {self.num_classes}")
+
+    # ------------------------------------------------------------------ io
     def to_dict(self) -> dict[str, Any]:
         """Convert the configuration instance into a dictionary."""
-        return asdict(self)
+        d = asdict(self)
+        if self.model_type is not None:
+            d["model_type"] = self.model_type
+        return d
 
-    def save_pretrained(self, save_directory: str):
+    def to_json_string(self) -> str:
+        return json.dumps(self.to_dict(), indent=2, sort_keys=True)
+
+    def save_pretrained(self, save_directory: Union[str, Path]) -> Path:
         """Save the configuration file to a directory as a JSON file."""
         path = Path(save_directory)
         path.mkdir(parents=True, exist_ok=True)
-        with open(path / "config.json", "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, indent=2)
+        out = path / CONFIG_NAME
+        out.write_text(self.to_json_string(), encoding="utf-8")
+        return out
 
     @classmethod
-    def from_pretrained(cls, pretrained_path: str) -> BaseConfig:
-        """Load a configuration from a saved directory."""
+    def from_pretrained(cls: type[C], pretrained_path: Union[str, Path]) -> C:
+        """Load a configuration from a saved directory (or a JSON file path)."""
         path = Path(pretrained_path)
-        with open(path / "config.json", "r", encoding="utf-8") as f:
+        if path.is_dir():
+            path = path / CONFIG_NAME
+        with open(path, encoding="utf-8") as f:
             config_dict = json.load(f)
         return cls.from_dict(config_dict)
 
     @classmethod
-    def from_dict(cls, config_dict: dict[str, Any]) -> BaseConfig:
+    def from_dict(cls: type[C], config_dict: dict[str, Any]) -> C:
         """Instantiate the class using only keys that exist as valid dataclass fields."""
-        # Cleanly extract all valid field names for the current class context
-        valid_fields = {f.name for f in fields(cls)}
+        valid_fields = {f.name for f in fields(cls) if f.init}
+        filtered = {k: v for k, v in config_dict.items() if k in valid_fields}
+        return cls(**filtered)
 
-        # Filter the input dictionary down to valid attributes
-        filtered_dict = {k: v for k, v in config_dict.items() if k in valid_fields}
-        return cls(**filtered_dict)
+    # ------------------------------------------------------------- helpers
+    def update(self: C, **kwargs: Any) -> C:
+        """Return a copy with the given fields replaced (validated)."""
+        valid = {f.name for f in fields(self)}
+        unknown = set(kwargs) - valid
+        if unknown:
+            raise AttributeError(f"{type(self).__name__} has no fields {sorted(unknown)}")
+        new = copy.deepcopy(self)
+        for k, v in kwargs.items():
+            setattr(new, k, v)
+        new.validate()
+        return new
+
+
+def load_config_dict(path: Union[str, Path]) -> dict[str, Any]:
+    """Read a raw ``config.json`` dict from a directory or file."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / CONFIG_NAME
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)

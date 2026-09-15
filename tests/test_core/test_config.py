@@ -76,3 +76,36 @@ def test_patch_tst_round_trip_serialization(tmp_path):
     assert loaded.seq_length == 1024
     assert loaded.d_model == 64
     assert loaded.n_heads == 8
+
+
+def test_base_config_validation_rejects_bad_channels():
+    import pytest
+
+    with pytest.raises(ValueError):
+        BaseConfig(in_channels=0)
+    with pytest.raises(ValueError):
+        BaseConfig(num_classes=0)
+
+
+def test_config_update_returns_validated_copy():
+    import pytest
+
+    cfg = BaseConfig(in_channels=2, num_classes=3)
+    new = cfg.update(num_classes=7)
+    assert new.num_classes == 7
+    assert cfg.num_classes == 3
+    with pytest.raises(AttributeError):
+        cfg.update(not_a_field=1)
+    with pytest.raises(ValueError):
+        cfg.update(in_channels=-1)
+
+
+def test_config_from_pretrained_accepts_file_path(tmp_path):
+    out = BaseConfig(in_channels=4).save_pretrained(tmp_path)
+    assert BaseConfig.from_pretrained(out).in_channels == 4
+
+
+def test_config_json_is_deterministic():
+    a = InceptionTimeConfig(depth=3).to_json_string()
+    b = InceptionTimeConfig(depth=3).to_json_string()
+    assert a == b
