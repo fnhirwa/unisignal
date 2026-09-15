@@ -98,3 +98,52 @@ def load_config_dict(path: Union[str, Path]) -> dict[str, Any]:
         path = path / CONFIG_NAME
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+PROBLEM_TYPES = ("single_label", "multi_label")
+
+
+@dataclass
+class ClassificationConfig(BaseConfig):
+    """Config fields shared by every classifier.
+
+    ``problem_type="multi_label"`` switches the loss to BCE-with-logits and
+    expects float multi-hot labels of shape (batch, num_classes), as needed
+    for e.g. PTB-XL diagnostic statements.
+    """
+
+    num_classes: Optional[int] = 2
+    problem_type: str = "single_label"
+    label_smoothing: float = 0.0
+
+    def validate(self) -> None:
+        super().validate()
+        if self.problem_type not in PROBLEM_TYPES:
+            raise ValueError(f"problem_type must be one of {PROBLEM_TYPES}")
+        if not 0.0 <= self.label_smoothing < 1.0:
+            raise ValueError("label_smoothing must be in [0, 1)")
+
+
+@dataclass
+class ForecastingConfig(BaseConfig):
+    """Config fields shared by every forecaster."""
+
+    context_length: int = 512
+    prediction_length: int = 96
+
+    def validate(self) -> None:
+        super().validate()
+        if self.context_length < 1 or self.prediction_length < 1:
+            raise ValueError("context_length and prediction_length must be >= 1")
+
+
+@dataclass
+class SeparationConfig(BaseConfig):
+    """Config fields shared by every source separator."""
+
+    num_sources: int = 2
+
+    def validate(self) -> None:
+        super().validate()
+        if self.num_sources < 1:
+            raise ValueError("num_sources must be >= 1")
