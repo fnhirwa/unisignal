@@ -26,3 +26,19 @@ def test_denoiser_enhanced_shape_matches_input():
     x = torch.randn(4, 2, 800)
     out = model(x)
     assert out["enhanced"].shape == x.shape
+
+
+def test_denoiser_loss_options():
+    import pytest
+
+    model = _TinyDenoiser()
+    noisy, clean = torch.randn(2, 1, 64), torch.randn(2, 1, 64)
+    losses = {}
+    for kind in ["l1", "mse", "si_snr"]:
+        model.config.loss = kind
+        losses[kind] = model(noisy, clean=clean)["loss"]
+        assert torch.isfinite(losses[kind])
+    assert not torch.allclose(losses["l1"], losses["mse"])
+    model.config.loss = "bogus"
+    with pytest.raises(ValueError):
+        model(noisy, clean=clean)
