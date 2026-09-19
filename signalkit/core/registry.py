@@ -61,6 +61,14 @@ class Registry:
             self._entries[name] = entry
             # Attach registry metadata to the class itself
             cls._registry_entry = entry
+            if isinstance(cls, type):
+                # Surface registration info as tags so compatibility checks
+                # (signalkit.core.tags) see the declared domains/tasks.
+                own = dict(cls.__dict__.get("_tags", {}) or {})
+                own.setdefault("domains", list(entry.domains))
+                own.setdefault("tasks", list(entry.tasks))
+                own.update(tags)
+                cls._tags = own
             return cls
 
         return decorator
@@ -73,7 +81,15 @@ class Registry:
         return self._entries[name].cls
 
     def get_entry(self, name: str) -> RegistryEntry:
+        if name not in self._entries:
+            self.get(name)  # raises a helpful KeyError
         return self._entries[name]
+
+    def unregister(self, name: str) -> None:
+        self._entries.pop(name, None)
+
+    def names(self) -> list[str]:
+        return sorted(self._entries)
 
     def list(
         self,
@@ -103,6 +119,12 @@ class Registry:
 
     def __len__(self) -> int:
         return len(self._entries)
+
+    def __iter__(self):
+        return iter(sorted(self._entries))
+
+    def __repr__(self) -> str:
+        return f"Registry({self._type!r}, entries={self.names()})"
 
 
 # --- Global registries ---
@@ -136,5 +158,15 @@ def register_metric(
     name: str,
     domains: Optional[list[str]] = None,
     tasks: Optional[list[str]] = None,
+    **tags,
 ):
-    return METRIC_REGISTRY.register(name=name, domains=domains, tasks=tasks)
+    return METRIC_REGISTRY.register(name=name, domains=domains, tasks=tasks, **tags)
+
+
+def register_transform(
+    name: str,
+    domains: Optional[list[str]] = None,
+    tasks: Optional[list[str]] = None,
+    **tags,
+):
+    return TRANSFORM_REGISTRY.register(name=name, domains=domains, tasks=tasks or ["all"], **tags)
