@@ -12,18 +12,22 @@ CNN baseline for 1D signal classification across domains.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Optional
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 from signalkit.base.classification import BaseSignalClassifier
-from signalkit.core.config import BaseConfig
+from signalkit.core.config import ClassificationConfig
 from signalkit.core.registry import register_model
+from signalkit.nn.layers import masked_mean
 
 
 @dataclass
-class InceptionTimeConfig(BaseConfig):
+class InceptionTimeConfig(ClassificationConfig):
+    model_type = "inception_time"
+
     in_channels: int = 1
     num_classes: int = 10
     depth: int = 6  # Number of Inception modules
@@ -32,7 +36,21 @@ class InceptionTimeConfig(BaseConfig):
     use_bottleneck: bool = True
     bottleneck_channels: int = 32
     use_residual: bool = True
-    ensemble_size: int = 5  # Number of models in ensemble (for full InceptionTime)
+    ensemble_size: int = 5  # Members in InceptionTimeEnsemble
+
+    def validate(self) -> None:
+        super().validate()
+        if self.depth < 1:
+            raise ValueError("depth must be >= 1")
+        if not self.kernel_sizes or any(k < 1 for k in self.kernel_sizes):
+            raise ValueError("kernel_sizes must be a non-empty list of positive ints")
+        if self.ensemble_size < 1:
+            raise ValueError("ensemble_size must be >= 1")
+
+
+@dataclass
+class InceptionTimeEnsembleConfig(InceptionTimeConfig):
+    model_type = "inception_time_ensemble"
 
 
 class InceptionModule(nn.Module):
@@ -47,64 +65,37 @@ class InceptionModule(nn.Module):
         bottleneck_channels: int = 32,
     ):
         super().__init__()
-        self.use_bottleneck = use_bottleneck
-
-        if use_bottleneck:
+        # A bottleneck on a 1-channel input only adds parameters.
+        self.use_bottleneck = use_bottleneck and in_channels > 1
+        if self.use_bottleneck:
             self.bottleneck = nn.Conv1d(in_channels, bottleneck_channels, kernel_size=1, bias=False)
             conv_in_channels = bottleneck_channels
         else:
             conv_in_channels = in_channels
 
-        # Parallel convolutions at different scales
-        self.convolutions = nn.ModuleList()
-        for ks in kernel_sizes:
-            self.convolutions.append(
-                nn.Conv1d(
-                    conv_in_channels,
-                    num_filters,
-                    kernel_size=ks,
-                    padding=ks // 2,
-                    bias=False,
-                )
-            )
-
-        # Max-pool branch
+        # 'same' padding keeps the length for odd *and* even kernels
+        # (the paper's defaults are 40/20/10).
+        self.convolutions = nn.ModuleList(
+            nn.Conv1d(conv_in_channels, num_filters, kernel_size=ks, padding="same", bias=False)
+            for ks in kernel_sizes
+        )
         self.maxpool = nn.MaxPool1d(kernel_size=3, stride=1, padding=1)
         self.maxpool_conv = nn.Conv1d(in_channels, num_filters, kernel_size=1, bias=False)
-
-        # Output channels: num_filters * len(kernel_sizes) + num_filters (from maxpool)
-        total_filters = num_filters * (len(kernel_sizes) + 1)
-        self.bn = nn.BatchNorm1d(total_filters)
+        self.bn = nn.BatchNorm1d(num_filters * (len(kernel_sizes) + 1))
 
     @property
     def out_channels(self) -> int:
         return self.bn.num_features
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Bottleneck
-        if self.use_bottleneck:
-            x_bottleneck = self.bottleneck(x)
-        else:
-            x_bottleneck = x
-
-        # Multi-scale convolutions
-        conv_outputs = [conv(x_bottleneck) for conv in self.convolutions]
-
-        # Max-pool branch (operates on original input, not bottleneck)
-        mp_output = self.maxpool_conv(self.maxpool(x))
-
-        # Concatenate all branches
-        out = torch.cat(conv_outputs + [mp_output], dim=1)
-        out = self.bn(out)
-        out = F.relu(out)
-        return out
+        x_b = self.bottleneck(x) if self.use_bottleneck else x
+        branches = [conv(x_b) for conv in self.convolutions]
+        branches.append(self.maxpool_conv(self.maxpool(x)))
+        return F.relu(self.bn(torch.cat(branches, dim=1)))
 
 
 class InceptionBlock(nn.Module):
-    """A block of Inception modules with an optional residual connection.
-
-    A residual connection is added every 3 modules (matching the paper).
-    """
+    """Stack of Inception modules with a residual shortcut every 3 modules."""
 
     def __init__(
         self,
@@ -121,20 +112,14 @@ class InceptionBlock(nn.Module):
         self.depth = depth
 
         self.modules_list = nn.ModuleList()
-        current_channels = in_channels
-
-        for i in range(depth):
+        current = in_channels
+        for _ in range(depth):
             module = InceptionModule(
-                in_channels=current_channels,
-                num_filters=num_filters,
-                kernel_sizes=kernel_sizes,
-                use_bottleneck=use_bottleneck,
-                bottleneck_channels=bottleneck_channels,
+                current, num_filters, kernel_sizes, use_bottleneck, bottleneck_channels
             )
             self.modules_list.append(module)
-            current_channels = module.out_channels
+            current = module.out_channels
 
-        # Residual shortcuts (one per 3 modules)
         if use_residual:
             self.residual_convs = nn.ModuleDict()
             self.residual_bns = nn.ModuleDict()
@@ -142,26 +127,21 @@ class InceptionBlock(nn.Module):
             for i in range(depth):
                 if (i + 1) % 3 == 0:
                     res_out = self.modules_list[i].out_channels
-                    self.residual_convs[str(i)] = nn.Conv1d(
-                        res_in, res_out, kernel_size=1, bias=False
-                    )
+                    self.residual_convs[str(i)] = nn.Conv1d(res_in, res_out, 1, bias=False)
                     self.residual_bns[str(i)] = nn.BatchNorm1d(res_out)
                     res_in = res_out
 
-        self.out_channels = current_channels
+        self.out_channels = current
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         residual = x
-
         for i, module in enumerate(self.modules_list):
             x = module(x)
-
             if self.use_residual and (i + 1) % 3 == 0:
-                res = self.residual_convs[str(i)](residual)
-                res = self.residual_bns[str(i)](res)
+                key = str(i)
+                res = self.residual_bns[key](self.residual_convs[key](residual))
                 x = F.relu(x + res)
                 residual = x
-
         return x
 
 
@@ -172,23 +152,16 @@ class InceptionBlock(nn.Module):
     paper="https://arxiv.org/abs/1909.04939",
 )
 class InceptionTime(BaseSignalClassifier):
-    """InceptionTime classifier (single network, not the full ensemble).
+    """InceptionTime classifier (single network).
 
-    For the full ensemble, instantiate `ensemble_size` models with different
-    seeds and average predictions. The trainer supports this via
-    `EnsembleWrapper`.
+    See `InceptionTimeEnsemble` for the full ensemble from the paper.
     """
 
-    # Retain only operational capabilities required by the pipeline.
-    _capabilities = {
-        "input_type": "real",
-        "multichannel": True,
-        "variable_length": True,
-    }
+    config_class = InceptionTimeConfig
+    _tags = {"variable_length": True}
 
     def __init__(self, config: InceptionTimeConfig):
         super().__init__(config)
-
         self.backbone = InceptionBlock(
             in_channels=config.in_channels,
             num_filters=config.num_filters,
@@ -198,18 +171,58 @@ class InceptionTime(BaseSignalClassifier):
             bottleneck_channels=config.bottleneck_channels,
             use_residual=config.use_residual,
         )
-
-        self.gap = nn.AdaptiveAvgPool1d(1)
         self.classifier = nn.Linear(self.backbone.out_channels, config.num_classes)
 
-    def _forward_features(self, signal: torch.Tensor) -> torch.Tensor:
-        """
-        Args:
-            signal: (batch, channels, time)
-
-        Returns:
-            logits: (batch, num_classes)
-        """
+    def _forward_features(
+        self, signal: torch.Tensor, attention_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
         x = self.backbone(signal)
-        x = self.gap(x).squeeze(-1)
-        return self.classifier(x)
+        return self.classifier(masked_mean(x, attention_mask))
+
+
+@register_model(
+    name="inception_time_ensemble",
+    domains=["audio", "rf", "biomedical", "general"],
+    tasks=["classification"],
+    paper="https://arxiv.org/abs/1909.04939",
+)
+class InceptionTimeEnsemble(BaseSignalClassifier):
+    """Ensemble of ``config.ensemble_size`` independently initialised networks.
+
+    Training minimises the *sum* of member losses, so each member gets the
+    same gradients it would receive if trained alone. Inference averages
+    member probabilities; ``logits`` are the log of that average so that
+    softmax(logits) is the ensemble probability.
+    """
+
+    config_class = InceptionTimeEnsembleConfig
+    _tags = {"variable_length": True}
+
+    def __init__(self, config: InceptionTimeConfig):
+        super().__init__(config)
+        self.members = nn.ModuleList(InceptionTime(config) for _ in range(config.ensemble_size))
+
+    def _member_logits(self, signal, attention_mask=None) -> torch.Tensor:
+        # (ensemble, batch, classes)
+        return torch.stack([m._forward_features(signal, attention_mask) for m in self.members])
+
+    @staticmethod
+    def _combine(member_logits: torch.Tensor, multi_label: bool) -> torch.Tensor:
+        if multi_label:
+            p = torch.sigmoid(member_logits).mean(0).clamp(1e-7, 1 - 1e-7)
+            return torch.log(p) - torch.log1p(-p)  # logit of mean prob
+        k = member_logits.shape[0]
+        return torch.logsumexp(F.log_softmax(member_logits, dim=-1), dim=0) - torch.log(
+            torch.tensor(float(k), device=member_logits.device)
+        )
+
+    def _forward_features(self, signal, attention_mask=None) -> torch.Tensor:
+        return self._combine(self._member_logits(signal, attention_mask), self.is_multi_label)
+
+    def forward(self, signal, labels=None, attention_mask=None, **kwargs):
+        member_logits = self._member_logits(signal, attention_mask)
+        logits = self._combine(member_logits, self.is_multi_label)
+        loss = None
+        if labels is not None:
+            loss = sum(self.compute_loss(ml, labels) for ml in member_logits)
+        return {"loss": loss, "logits": logits}
