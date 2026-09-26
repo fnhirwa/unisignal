@@ -3,177 +3,228 @@
 Reference: Nie et al. (2023), ICLR 2023.
 Paper: https://arxiv.org/abs/2211.14730
 
-PatchTST segments a time series into patches (subseries), embeds each
-patch, and processes the sequence of patch embeddings with a Transformer
-encoder. Channel-independence: each channel is processed separately,
-then outputs are aggregated.
+PatchTST segments a series into patches, embeds each patch, and processes
+the patch sequence with a Transformer encoder. Channel independence: all
+channels share one backbone. Here the channel dimension is folded into the
+batch (B*C sequences) so every channel is encoded in a single fused pass,
+and attention uses SDPA kernels.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from signalkit.base.classification import BaseSignalClassifier
-from signalkit.core.config import BaseConfig
+from signalkit.base.forecasting import BaseSignalForecaster
+from signalkit.core.config import ClassificationConfig
 from signalkit.core.registry import register_model
+from signalkit.nn.attention import TransformerEncoder
+from signalkit.nn.layers import RevIN, resize_mask
 
 
 @dataclass
-class PatchTSTConfig(BaseConfig):
+class PatchTSTConfig(ClassificationConfig):
+    model_type = "patch_tst"
+
     in_channels: int = 1
     num_classes: int = 10
-    seq_length: int = 1024  # Expected input length
-    patch_length: int = 16  # Length of each patch
-    stride: int = 8  # Stride between patches
-    d_model: int = 128  # Transformer hidden dim
+    seq_length: int = 1024  # Expected input length (context length for forecasting)
+    patch_length: int = 16
+    stride: int = 8
+    d_model: int = 128
     n_heads: int = 4
     n_layers: int = 3
-    d_ff: int = 256  # Feedforward dim
+    d_ff: int = 256
     dropout: float = 0.1
+    attn_dropout: float = 0.0
     head_dropout: float = 0.0
+    norm: str = "layer"  # "layer" or "batch" (the paper uses batch norm)
+    padding_patch: bool = False  # Replicate-pad `stride` steps at the end (extra patch)
+    revin: bool = True  # Reversible instance norm (forecasting)
     # Forecasting
     prediction_length: int = 0  # 0 = classification mode
 
+    def validate(self) -> None:
+        super().validate()
+        if self.patch_length < 1 or self.stride < 1:
+            raise ValueError("patch_length and stride must be >= 1")
+        if self.seq_length < self.patch_length:
+            raise ValueError("seq_length must be >= patch_length")
+        if self.d_model % self.n_heads != 0:
+            raise ValueError("d_model must be divisible by n_heads")
+
+    @property
+    def num_patches(self) -> int:
+        n = (self.seq_length - self.patch_length) // self.stride + 1
+        return n + 1 if self.padding_patch else n
+
+
+@dataclass
+class PatchTSTForecasterConfig(PatchTSTConfig):
+    model_type = "patch_tst_forecaster"
+
+    num_classes: Optional[int] = None
+    seq_length: int = 512
+    prediction_length: int = 96
+
+    def validate(self) -> None:
+        super().validate()
+        if self.prediction_length < 1:
+            raise ValueError("prediction_length must be >= 1 for forecasting")
+
 
 class PatchEmbedding(nn.Module):
-    """Convert 1D signal into a sequence of patch embeddings."""
+    """Convert (batch, time) series into (batch, num_patches, d_model)."""
 
-    def __init__(self, patch_length: int, stride: int, d_model: int, dropout: float = 0.1):
+    def __init__(
+        self,
+        patch_length: int,
+        stride: int,
+        d_model: int,
+        dropout: float = 0.1,
+        padding_patch: bool = False,
+    ):
         super().__init__()
         self.patch_length = patch_length
         self.stride = stride
+        self.padding_patch = padding_patch
         self.projection = nn.Linear(patch_length, d_model)
         self.dropout = nn.Dropout(dropout)
 
+    def unfold(self, x: torch.Tensor) -> torch.Tensor:
+        if self.padding_patch:
+            x = F.pad(x.unsqueeze(1), (0, self.stride), mode="replicate").squeeze(1)
+        return x.unfold(dimension=-1, size=self.patch_length, step=self.stride)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """
-        Args:
-            x: (batch, time) -- single channel
-
-        Returns:
-            patches: (batch, num_patches, d_model)
-        """
-        # Unfold into patches: (batch, num_patches, patch_length)
-        patches = x.unfold(dimension=-1, size=self.patch_length, step=self.stride)
-        return self.dropout(self.projection(patches))
+        return self.dropout(self.projection(self.unfold(x)))
 
 
-class TransformerEncoderBlock(nn.Module):
-    """Standard Transformer encoder block with pre-norm."""
+class _PatchTSTBackbone(nn.Module):
+    """Shared patch embedding + positional encoding + encoder."""
 
-    def __init__(self, d_model: int, n_heads: int, d_ff: int, dropout: float = 0.1):
+    def __init__(self, config: PatchTSTConfig):
         super().__init__()
-        self.norm1 = nn.LayerNorm(d_model)
-        self.attn = nn.MultiheadAttention(d_model, n_heads, dropout=dropout, batch_first=True)
-        self.norm2 = nn.LayerNorm(d_model)
-        self.ff = nn.Sequential(
-            nn.Linear(d_model, d_ff),
-            nn.GELU(),
-            nn.Dropout(dropout),
-            nn.Linear(d_ff, d_model),
-            nn.Dropout(dropout),
+        self.num_patches = config.num_patches
+        self.patch_embed = PatchEmbedding(
+            config.patch_length, config.stride, config.d_model, config.dropout, config.padding_patch
+        )
+        self.pos_embed = nn.Parameter(torch.randn(1, self.num_patches, config.d_model) * 0.02)
+        self.encoder = TransformerEncoder(
+            n_layers=config.n_layers,
+            final_norm=config.norm,
+            d_model=config.d_model,
+            n_heads=config.n_heads,
+            d_ff=config.d_ff,
+            dropout=config.dropout,
+            attn_dropout=config.attn_dropout,
+            norm=config.norm,
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Pre-norm attention
-        x_norm = self.norm1(x)
-        attn_out, _ = self.attn(x_norm, x_norm, x_norm)
-        x = x + attn_out
+    def positions(self, n: int) -> torch.Tensor:
+        if n <= self.num_patches:
+            return self.pos_embed[:, :n]
+        # Longer than trained length: linearly interpolate the learned table.
+        return F.interpolate(
+            self.pos_embed.transpose(1, 2), size=n, mode="linear", align_corners=True
+        ).transpose(1, 2)
 
-        # Pre-norm feedforward
-        x = x + self.ff(self.norm2(x))
-        return x
+    def forward(self, x: torch.Tensor, patch_mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """x: (N, time) -> (N, num_patches, d_model)."""
+        patches = self.patch_embed(x)
+        patches = patches + self.positions(patches.shape[1])
+        return self.encoder(patches, key_padding_mask=patch_mask)
+
+
+def _patch_mask(
+    mask: torch.Tensor, num_patches: int, stride: int, patch_length: int, channels: int
+) -> torch.Tensor:
+    """(B, T) sample mask -> (B*C, num_patches) mask; a patch is valid if it starts
+    on a valid sample."""
+    starts = torch.arange(num_patches, device=mask.device) * stride
+    starts = starts.clamp_max(mask.shape[-1] - 1)
+    pm = mask[:, starts]
+    pm[:, 0] = True  # never mask out every token
+    return pm.repeat_interleave(channels, dim=0)
 
 
 @register_model(
     name="patch_tst",
     domains=["audio", "rf", "biomedical", "general"],
-    tasks=["classification", "forecasting"],
+    tasks=["classification"],
     paper="https://arxiv.org/abs/2211.14730",
 )
 class PatchTST(BaseSignalClassifier):
-    """PatchTST for signal classification.
+    """PatchTST for signal classification (channel-independent backbone)."""
 
-    Channel-independent: each channel is processed by the same Transformer
-    backbone, then representations are aggregated across channels.
-    """
-
-    _tags = {
-        "input_type": "real",
-        "multichannel": True,
-        "variable_length": False,  # Requires fixed length due to positional encoding
-    }
+    config_class = PatchTSTConfig
+    _tags = {"variable_length": False}
 
     def __init__(self, config: PatchTSTConfig):
         super().__init__(config)
-
-        # Patch embedding
-        self.patch_embed = PatchEmbedding(
-            config.patch_length, config.stride, config.d_model, config.dropout
-        )
-
-        # Compute number of patches
-        num_patches = (config.seq_length - config.patch_length) // config.stride + 1
-        self.num_patches = num_patches
-
-        # Learnable positional encoding
-        self.pos_embed = nn.Parameter(torch.randn(1, num_patches, config.d_model) * 0.02)
-
-        # Transformer encoder
-        self.encoder = nn.Sequential(
-            *[
-                TransformerEncoderBlock(config.d_model, config.n_heads, config.d_ff, config.dropout)
-                for _ in range(config.n_layers)
-            ]
-        )
-        self.norm = nn.LayerNorm(config.d_model)
-
-        # Classification head
+        self.backbone = _PatchTSTBackbone(config)
+        self.num_patches = self.backbone.num_patches
         self.head_dropout = nn.Dropout(config.head_dropout)
-        # Pool across patches and channels -> classify
         self.classifier = nn.Linear(config.d_model, config.num_classes)
 
-    def _encode_channel(self, x: torch.Tensor) -> torch.Tensor:
-        """Encode a single channel.
+    def encode(
+        self, signal: torch.Tensor, attention_mask: Optional[torch.Tensor] = None
+    ) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """(B, C, T) -> ((B, C, num_patches, d_model), patch mask or None)."""
+        b, c, t = signal.shape
+        patch_mask = None
+        if attention_mask is not None:
+            n = self.backbone.patch_embed.unfold(signal[:1, 0]).shape[1]
+            patch_mask = _patch_mask(
+                resize_mask(attention_mask, t), n, self.config.stride, self.config.patch_length, c
+            )
+        z = self.backbone(signal.reshape(b * c, t), patch_mask)
+        return z.view(b, c, z.shape[1], z.shape[2]), patch_mask
 
-        Args:
-            x: (batch, time)
+    def _forward_features(
+        self, signal: torch.Tensor, attention_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        z, patch_mask = self.encode(signal, attention_mask)
+        if patch_mask is None:
+            pooled = z.mean(dim=(1, 2))
+        else:
+            m = patch_mask.view(z.shape[0], z.shape[1], z.shape[2], 1).to(z.dtype)
+            pooled = (z * m).sum(dim=(1, 2)) / m.sum(dim=(1, 2)).clamp_min(1.0)
+        return self.classifier(self.head_dropout(pooled))
 
-        Returns:
-            (batch, d_model) -- pooled representation
-        """
-        # Patch embed: (batch, num_patches, d_model)
-        patches = self.patch_embed(x)
-        patches = patches + self.pos_embed[:, : patches.shape[1], :]
 
-        # Transformer
-        encoded = self.encoder(patches)
-        encoded = self.norm(encoded)
+@register_model(
+    name="patch_tst_forecaster",
+    domains=["audio", "rf", "biomedical", "general"],
+    tasks=["forecasting"],
+    paper="https://arxiv.org/abs/2211.14730",
+)
+class PatchTSTForecaster(BaseSignalForecaster):
+    """PatchTST forecaster with RevIN and a flatten-linear head (as in the paper)."""
 
-        # Average pool across patches
-        return encoded.mean(dim=1)  # (batch, d_model)
+    config_class = PatchTSTForecasterConfig
+    _tags = {"variable_length": False}
 
-    def _forward_features(self, signal: torch.Tensor) -> torch.Tensor:
-        """
-        Args:
-            signal: (batch, channels, time)
+    def __init__(self, config: PatchTSTForecasterConfig):
+        super().__init__(config)
+        self.backbone = _PatchTSTBackbone(config)
+        self.revin = RevIN(config.in_channels) if config.revin else None
+        self.head = nn.Sequential(
+            nn.Flatten(start_dim=-2),
+            nn.Dropout(config.head_dropout),
+            nn.Linear(self.backbone.num_patches * config.d_model, config.prediction_length),
+        )
 
-        Returns:
-            logits: (batch, num_classes)
-        """
-        batch_size, num_channels, seq_len = signal.shape
-
-        # Process each channel independently, then average
-        channel_reps = []
-        for c in range(num_channels):
-            rep = self._encode_channel(signal[:, c, :])
-            channel_reps.append(rep)
-
-        # Average across channels: (batch, d_model)
-        x = torch.stack(channel_reps, dim=1).mean(dim=1)
-        x = self.head_dropout(x)
-
-        return self.classifier(x)
+    def _forecast(self, past: torch.Tensor) -> torch.Tensor:
+        b, c, t = past.shape
+        if t != self.config.seq_length:
+            raise ValueError(f"Expected context length {self.config.seq_length}, got {t}")
+        x = self.revin.normalize(past) if self.revin is not None else past
+        z = self.backbone(x.reshape(b * c, t))  # (B*C, N, D)
+        y = self.head(z).view(b, c, self.prediction_length)
+        return self.revin.denormalize(y) if self.revin is not None else y
