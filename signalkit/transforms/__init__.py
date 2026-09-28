@@ -1,5 +1,14 @@
 """Composable, device-agnostic signal transforms."""
 
+from signalkit.transforms.audio import (
+    MFCC,
+    AmplitudeToDB,
+    FrequencyMask,
+    MelSpectrogram,
+    PitchShift,
+    SpeedPerturb,
+    TimeStretch,
+)
 from signalkit.transforms.base import RandomTransform, Transform
 from signalkit.transforms.common import (
     AddGaussianNoise,
