@@ -10,6 +10,14 @@ from signalkit.transforms.audio import (
     TimeStretch,
 )
 from signalkit.transforms.base import RandomTransform, Transform
+from signalkit.transforms.biomed import (
+    BandpassFilter,
+    BaselineWanderRemoval,
+    HighpassFilter,
+    LowpassFilter,
+    NotchFilter,
+    ReferenceElectrode,
+)
 from signalkit.transforms.common import (
     AddGaussianNoise,
     CenterCrop,
