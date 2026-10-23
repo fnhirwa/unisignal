@@ -11,4 +11,5 @@ from signalkit.models.general.patch_tst import (
     PatchTSTForecasterConfig,
 )
 from signalkit.models.general.resnet1d import ResNet1D, ResNet1DConfig
+from signalkit.models.general.rocket import MiniRocketClassifier, MiniRocketConfig
 from signalkit.models.general.tcn import TCN, TCNConfig, TCNForecaster, TCNForecasterConfig
