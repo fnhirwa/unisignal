@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  # CPU-only torch keeps installs small and fast
+  PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.3"
+      - run: ruff check signalkit tests
+      - run: ruff format --check signalkit tests
+
+  test:
+    needs: lint
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+        include:
+          - os: macos-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          python setup.py build_ext --inplace
+      - name: Check compiled extensions
+        run: python -c "from signalkit._ext import HAS_MINIROCKET_EXT as ok; assert ok, 'extension missing'"
+      - name: Test
+        run: >
+          pytest -p no:cacheprovider -q
+          --cov=signalkit --cov-report=term-missing:skip-covered --cov-report=xml
+      - name: Upload coverage
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  test-no-ext:
+    # the pure-PyTorch fallbacks must work when no compiler is available
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SIGNALKIT_NO_EXT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: python -c "from signalkit._ext import HAS_MINIROCKET_EXT as ok; assert not ok"
+      - run: pytest -p no:cacheprovider -q
+
+  min-deps:
+    # core install only: optional extras must stay optional
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install . pytest
+      - name: Smoke test
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          import torch
+          import signalkit.models as M
+          from signalkit.transforms import Normalize
+          model = M.create("inception_time", in_channels=2, num_classes=3)
+          x = Normalize()(torch.randn(4, 2, 128))
+          assert model(x)["logits"].shape == (4, 3)
+          print("models:", M.list_models())
+          PY
