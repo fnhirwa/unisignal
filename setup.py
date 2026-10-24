@@ -64,7 +64,10 @@ def get_extensions():
         for path in EXTENSIONS
         if os.path.exists(path)
     ]
-    return cythonize(exts, compiler_directives={"language_level": "3"}, quiet=True)
+    # generated C goes to build/ so it never lands in the package or wheel
+    return cythonize(
+        exts, compiler_directives={"language_level": "3"}, build_dir="build/cython", quiet=True
+    )
 
 
 setup(ext_modules=get_extensions(), cmdclass={"build_ext": OptionalBuildExt})
