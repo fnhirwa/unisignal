@@ -115,9 +115,16 @@ class ClassificationConfig(BaseConfig):
     num_classes: Optional[int] = 2
     problem_type: str = "single_label"
     label_smoothing: float = 0.0
+    label_names: Optional[list[str]] = None  # human-readable class names, by index
 
     def validate(self) -> None:
         super().validate()
+        if self.label_names is not None and self.num_classes is not None:
+            if len(self.label_names) != self.num_classes:
+                raise ValueError(
+                    f"label_names has {len(self.label_names)} entries but "
+                    f"num_classes={self.num_classes}"
+                )
         if self.problem_type not in PROBLEM_TYPES:
             raise ValueError(f"problem_type must be one of {PROBLEM_TYPES}")
         if not 0.0 <= self.label_smoothing < 1.0:
