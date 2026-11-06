@@ -4,6 +4,12 @@ from signalkit.models.general.inception_time import (
     InceptionTimeEnsemble,
     InceptionTimeEnsembleConfig,
 )
+from signalkit.models.general.modern_tcn import (
+    ModernTCN,
+    ModernTCNConfig,
+    ModernTCNForecaster,
+    ModernTCNForecasterConfig,
+)
 from signalkit.models.general.patch_tst import (
     PatchTST,
     PatchTSTConfig,
