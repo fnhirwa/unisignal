@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[PEP 440](https://peps.python.org/pep-0440/).
+
+## [Unreleased] - 0.1.0a0
+
+### Added
+- Core: tag system with compatibility checks, registries with tag injection,
+  validated JSON-serialisable configs carrying `model_type`.
+- Hub: safetensors save/load, model cards, `push_to_hub`, `AutoModel`.
+- Models: InceptionTime (+ ensemble), ResNet1D, PatchTST, TCN, ModernTCN,
+  MiniRocket (Cython/OpenMP kernel with PyTorch fallback), AST, ECAPA-TDNN,
+  Conv-TasNet, ComplexCNN, ECG-ResNet, EEG-Conformer, Medformer; forecaster
+  variants of PatchTST, TCN and ModernTCN.
+- Transforms: common, audio, RF and biomedical transforms; serialisable
+  `TransformPipeline`.
+- Data: UCR/UEA, ESC-50, Speech Commands, PTB-XL, RadioML loaders; WFDB I/O;
+  padding collator with attention masks.
+- Training: Accelerate-based `SignalTrainer` with mixed precision, resume,
+  checkpoint rotation, best-model restore and callbacks.
+- Evaluation: classification, multi-label, regression, separation and
+  detection metrics; `build_compute_metrics`.
+- Inference: `signalkit.pipeline` loading model and saved preprocessing.
+- CI: lint, test matrix, no-extension and minimal-dependency jobs; wheels.
