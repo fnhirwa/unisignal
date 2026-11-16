@@ -23,7 +23,8 @@ def pairwise_si_snr(estimates: torch.Tensor, references: torch.Tensor) -> torch.
     """SI-SNR (dB) of every estimate against every reference.
 
     Args:
-        estimates, references: (batch, num_sources, time)
+        estimates: (batch, num_sources, time)
+        references: (batch, num_sources, time)
 
     Returns:
         (batch, num_est, num_ref) SI-SNR matrix.
@@ -44,7 +45,8 @@ def si_snr_loss(estimates: torch.Tensor, references: torch.Tensor) -> torch.Tens
     """Negative SI-SNR with a fixed source order.
 
     Args:
-        estimates, references: (batch, num_sources, time) or (batch, S, C, time)
+        estimates: (batch, num_sources, time) or (batch, S, C, time)
+        references: same shape as ``estimates``.
     """
     est, ref = _flatten_sources(estimates), _flatten_sources(references)
     est = est - est.mean(dim=-1, keepdim=True)

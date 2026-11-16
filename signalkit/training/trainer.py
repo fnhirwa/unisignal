@@ -116,7 +116,8 @@ class SignalTrainer:
     Args:
         model: model whose ``forward`` returns a dict with ``"loss"``.
         args: `TrainingArguments`.
-        train_dataset, eval_dataset: map-style datasets returning dicts.
+        train_dataset: map-style dataset returning dicts.
+        eval_dataset: map-style dataset returning dicts.
         data_collator: defaults to a task-appropriate `SignalCollator`.
         compute_metrics: ``EvalPrediction -> dict`` (see
             `signalkit.evaluation.build_compute_metrics`).

@@ -242,7 +242,8 @@ class WindowedForecastingDataset(Dataset, TagMixin):
 
     Args:
         series: ``(channels, time)`` tensor, or a list of them.
-        context_length, prediction_length: window sizes.
+        context_length: length of the ``past`` window.
+        prediction_length: length of the ``future`` window.
         stride: step between consecutive windows.
     """
 
