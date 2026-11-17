@@ -1,0 +1,120 @@
+site_name: SignalKit
+site_description: A unified deep learning library for signal processing.
+site_url: https://fnhirwa.github.io/signalkit/
+repo_url: https://github.com/fnhirwa/signalkit
+repo_name: fnhirwa/signalkit
+edit_uri: edit/main/docs/
+copyright: Apache 2.0
+strict: true
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - content.action.edit
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+  - mkdocs-jupyter:
+      execute: false          # notebooks are committed with outputs
+      include_source: true    # adds a download button
+      ignore_h1_titles: false
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
+            docstring_section_style: table
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            members_order: source
+            filters: ["!^_"]
+            heading_level: 2
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+  - User guide:
+      - Concepts: guide/concepts.md
+      - Models: guide/models.md
+      - Data: guide/data.md
+      - Transforms: guide/transforms.md
+      - Training: guide/training.md
+      - Evaluation: guide/evaluation.md
+      - Inference: guide/inference.md
+      - Saving & the Hub: guide/hub.md
+      - Extending SignalKit: guide/extending.md
+  - Examples:
+      - Overview: examples/index.md
+      - Quickstart: examples/notebooks/01_quickstart_classification.ipynb
+      - RF modulation recognition: examples/notebooks/02_rf_modulation_recognition.ipynb
+      - ECG preprocessing: examples/notebooks/03_ecg_preprocessing.ipynb
+      - Forecasting: examples/notebooks/04_forecasting.ipynb
+      - Source separation: examples/notebooks/05_source_separation.ipynb
+      - MiniRocket: examples/notebooks/06_minirocket.ipynb
+  - API reference:
+      - signalkit: api/signalkit.md
+      - core: api/core.md
+      - base: api/base.md
+      - models: api/models.md
+      - nn: api/nn.md
+      - transforms: api/transforms.md
+      - data: api/data.md
+      - training: api/training.md
+      - evaluation: api/evaluation.md
+      - hub: api/hub.md
+  - Development: development.md
+  - Changelog: changelog.md
