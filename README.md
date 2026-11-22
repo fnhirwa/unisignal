@@ -67,6 +67,16 @@ pipe(signal, top_k=3)                       # -> [{"label": ..., "score": ...}, 
 [`examples/train_classifier.py`](examples/train_classifier.py) runs this whole
 flow in about a minute on CPU.
 
+## Documentation and examples
+
+The full documentation, including the user guide, API reference and rendered
+notebooks, is at **https://fnhirwa.github.io/signalkit/**.
+
+[`examples/notebooks/`](examples/notebooks) has end-to-end notebooks:
+quickstart classification, RF modulation recognition, ECG preprocessing with
+multi-label classification, forecasting with ModernTCN and PatchTST,
+Conv-TasNet source separation, and MiniRocket.
+
 ## Models
 
 All models are registered. `signalkit.models.list_models(domain="biomedical")`
@@ -156,9 +166,10 @@ tested for parity with scikit-learn.
 ## Development
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,docs]"
 python setup.py build_ext --inplace    # optional Cython kernels
-pytest                                 # unit + end-to-end tests
+pytest                                 # unit, end-to-end, docs and notebook tests
+mkdocs serve                           # docs preview
 ruff check signalkit tests && ruff format --check signalkit tests
 ```
 
@@ -169,7 +180,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs:
 * a job without the compiled extensions
 * a minimal-dependency install
 
-Wheels are built with cibuildwheel on tags.
+Wheels are built with cibuildwheel on tags. The docs are deployed to GitHub Pages from `main`.
 
 See [DESIGN.md](DESIGN.md) for the architecture and roadmap.
 
