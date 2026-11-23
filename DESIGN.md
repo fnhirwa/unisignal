@@ -617,32 +617,37 @@ trainer.push_to_hub("signalkit/inception-time-ptbxl")
 
 ## 14. Roadmap
 
+Status as of 2026-12: `[x]` done, `[~]` partial, `[ ]` open.
+
 ### Phase 1: Foundation (Weeks 1-4)
-- [ ] Core: SignalData, registry, config, tags
-- [ ] Transforms: common + audio + biomedical basics
-- [ ] Data: BaseSignalDataset, collator, UCR loader, PTB-XL loader, ESC-50 loader
-- [ ] Models: InceptionTime, ResNet1D, PatchTST, TCN
-- [ ] Training: SignalTrainer with Accelerate, basic callbacks
-- [ ] Metrics: accuracy, F1, MSE, MAE
+- [x] Core: SignalData, registry, config, tags
+- [x] Transforms: common + audio + biomedical basics
+- [x] Data: BaseSignalDataset, collator, UCR loader, PTB-XL loader, ESC-50 loader
+- [x] Models: InceptionTime, ResNet1D, PatchTST, TCN
+- [x] Training: SignalTrainer with Accelerate, basic callbacks
+- [x] Metrics: accuracy, F1, MSE, MAE
 
 ### Phase 2: Domain Expansion (Weeks 5-8)
-- [ ] Models: AST, Conv-TasNet, ComplexCNN, ECG-ResNet
-- [ ] Data: Sig53 loader, Speech Commands loader, Chapman loader
-- [ ] Transforms: RF transforms, advanced audio (SpecAugment)
-- [ ] Metrics: SI-SNR, PESQ, STOI
-- [ ] Hub: push_to_hub / from_pretrained
+- [x] Models: AST, Conv-TasNet, ComplexCNN, ECG-ResNet
+- [~] Data: Speech Commands loader (done), RadioML 2016/2018 (done, in place of Sig53), Sig53 loader, Chapman loader
+- [x] Transforms: RF transforms, advanced audio (SpecAugment)
+- [x] Metrics: SI-SNR, PESQ, STOI
+- [x] Hub: push_to_hub / from_pretrained
 
 ### Phase 3: Advanced (Weeks 9-12)
-- [ ] Models: ModernTCN, ROCKET, ECAPA-TDNN, EEG-Conformer, Medformer
-- [ ] Data: AudioSet subset, WidebandSig53, UEA archive
-- [ ] Transforms: EEG montage support, advanced RF impairments
+- [x] Models: ModernTCN, MiniRocket, ECAPA-TDNN, EEG-Conformer, Medformer
+- [ ] Models: RF-Transformer (wideband detection)
+- [~] Data: UEA archive (done), AudioSet subset, WidebandSig53
+- [~] Transforms: EEG re-referencing (done), montage/channel-position support, advanced RF impairments (done)
 - [ ] Benchmarks: reproduce paper results for each model
-- [ ] Documentation + tutorials
+- [x] Documentation + tutorials (MkDocs site, API reference, example notebooks)
 
 ### Phase 4: Publication (Weeks 13-16)
 - [ ] Benchmark suite across all domains
 - [ ] Workshop paper (MLSP / SigPort / NeurIPS workshop)
 - [ ] Pretrained model zoo on HF Hub
+
+Phases 5–8 (foundation models and newer architectures) are planned in §16.
 
 ## 15. References
 
@@ -657,3 +662,152 @@ trainer.push_to_hub("signalkit/inception-time-ptbxl")
 8. Boegner et al. (2022). Large Scale Radio Frequency Signal Classification (TorchSig). *arXiv:2207.09918*.
 9. Luo & Wang (2024). ModernTCN: A Modern Pure Convolution Structure for General Time Series Analysis. *ICLR 2024*.
 10. Wang et al. (2024). Medformer: A Multi-Granularity Patching Transformer for Medical Time-Series Classification. *NeurIPS 2024*.
+
+## 16. State-of-the-Art Roadmap (planned, as of December 2026)
+
+The Phase 1–3 models are strong supervised baselines from 2017–2024. Since
+then, the field has shifted in three ways:
+
+1. **Foundation models.** Large self-supervised or multi-dataset encoders,
+   used zero-shot, linear-probed or fine-tuned, are now the reference
+   points. This holds for time-series forecasting (Chronos, TimesFM, Moirai,
+   TTM), ECG (HuBERT-ECG, ECG-FM, ECGFounder), EEG (LaBraM, CBraMod, REVE),
+   audio (BEATs, EAT) and, more recently, RF (IQFM, LWM-Spectro).
+2. **Probabilistic outputs.** Forecasting leaderboards (GIFT-Eval, fev-bench)
+   rank models by CRPS/WQL and MASE, not by point MSE alone.
+3. **Efficient sequence mixers.** State-space (Mamba-style) layers are
+   competitive for long sequences, notably in speech separation.
+
+This section plans how SignalKit adopts these developments without losing its
+core property: one API across domains.
+
+### 16.1 Selection policy
+
+A model enters the zoo only if it meets all of the following:
+
+- **Open weights with a license that permits redistribution or download**
+  (Apache-2.0/MIT/CC-BY preferred). The license is recorded in the model
+  card, and any non-commercial restriction is shown in the README table.
+- **A peer-reviewed paper, or wide adoption.** Preprint-only models go on a
+  watchlist (§16.4) until they are published or reproduced independently.
+- **Reproduced results.** Before merging, we reproduce one headline number
+  from the paper within a stated tolerance, using the benchmark harness
+  (§16.3), and record it in `benchmarks/results/`.
+- **A strong cheap baseline next to it.** Recent controlled studies report
+  that random-init models and band-power/linear probes are competitive with
+  some EEG foundation models, and that zero-shot forecasting scores can be
+  inflated by overlap between pretraining data and the benchmark. Every
+  foundation-model benchmark therefore also reports a supervised baseline
+  that is already in the zoo, plus a trivial one (seasonal naive,
+  band-power + logistic regression, MiniRocket).
+
+### 16.2 Infrastructure (Phase 5)
+
+The new models need infrastructure that does not exist yet:
+
+| Component | Design |
+|---|---|
+| `signalkit.models.pretrained` | A registry mapping upstream checkpoints (HF repo + revision + sha256) to a SignalKit config, plus a **weight converter** (upstream state-dict keys → ours). `AutoModel.from_pretrained("chronos-2-small")` resolves through it. The model card records the license, citation and converter version. |
+| `BaseFoundationModel` mixin | `embed(signal, attention_mask) -> (B, D)` for every encoder, and `forecast(context, horizon, quantiles)` for forecasting foundation models. Probe and fine-tune helpers build on `embed`. |
+| Probabilistic forecasting | `ForecastingConfig.quantiles`, a pinball/quantile loss, and `crps`, `wql` and `msis` metrics. `SignalPipeline` returns quantile tensors for forecasters. |
+| Parameter-efficient fine-tuning | Built-in LoRA for `nn.Linear` and grouped `Conv1d`, with no hard dependency on `peft`. `freeze_backbone()` and `linear_probe()` utilities. The trainer saves only adapter weights when only adapters train. |
+| Tokenizers / patchers | Shared mean-scaling + quantization tokenizer (Chronos-style), patch embedding with variable patch size, and channel-position embeddings for EEG/ECG montages (needed for topology-agnostic models such as LUNA/REVE and lead-agnostic ECG models). |
+| `signalkit.nn.ssm` | A selective state-space (Mamba-style) block. It uses a pure-PyTorch chunked parallel scan by default and the fused CUDA kernel when `mamba-ssm` is installed. A Cython/CPU scan is a candidate under the existing `_ext` policy: it needs a PyTorch fallback and a parity test. |
+| `signalkit.benchmarks` | Reproducible harnesses: GIFT-Eval and fev-bench (forecasting), UCR/UEA (TSC), PTB-XL (ECG), EEG-FM-Bench subsets, ESC-50/AudioSet-20K, WSJ0-2mix/Libri2Mix, RadioML/Sig53. Each run writes JSON with git SHA, seeds and hardware. |
+
+### 16.3 Model plan by domain
+
+Tier A means established models with open weights, which are implemented
+first. Tier B means recent models whose weights and results need checking
+before work starts.
+
+#### General time series: forecasting
+
+| Tier | Model | Why | Notes |
+|---|---|---|---|
+| A | **Chronos-2** (Amazon) | Ranked #1 on the GIFT-Eval pretrained section in April 2026 | Possible pretraining overlap with GIFT-Eval; report fev-bench too |
+| A | **TimesFM** (Google; latest open release) | Widely used decoder-only patch model | Quantile head |
+| A | **Moirai 2** (Salesforce) | Any-variate attention; native multivariate | Uses our montage-free variate embedding |
+| A | **TTM** (IBM TinyTimeMixers, latest release) | < 5M params, CPU-friendly; top-5 on GIFT-Eval in April 2026 | Good default for edge deployment |
+| A | iTransformer, TimeMixer, DLinear | Cheap supervised baselines | DLinear is required as the floor baseline |
+| B | Timestral, TimeH2O | Recent preprints claiming top GIFT-Eval scores | Watchlist until results are verified on the public leaderboard |
+
+#### General time series: classification and representation
+
+| Tier | Model | Why |
+|---|---|---|
+| A | **MultiRocket + Hydra** | Fastest strong UCR/UEA baselines; extends our MiniRocket Cython kernel (shared PPV/feature code path) |
+| A | **MOMENT** | Open multi-task time-series encoder (classification, anomaly detection, imputation) |
+| B | Mantis and other TSC-specific foundation models | Check open weights and UCR/UEA reproduction |
+
+#### Biomedical: ECG
+
+| Tier | Model | Why |
+|---|---|---|
+| A | **HuBERT-ECG** | Self-supervised, pretrained on 9.1M 12-lead ECGs, open code and weights |
+| A | **ECG-FM**, **ECGFounder** | Included in the 2026 holistic ECG-FM benchmark; widely compared |
+| B | DeepECG-SSL, ECG-LFM (Nature Comms 2026) | Large self-supervised pretraining; check weight availability |
+| B | RELAY / LAEF | Lead-agnostic (works from reduced-lead devices); needs the montage embeddings from Phase 5 |
+
+#### Biomedical: EEG
+
+| Tier | Model | Why |
+|---|---|---|
+| A | **LaBraM**, **CBraMod** | The standard EEG foundation-model baselines in 2025–2026 benchmarks |
+| A | EEGNet, band-power + linear | Required cheap baselines (see §16.1) |
+| B | **REVE** (largest pretraining corpus, 4D positional encoding), **LUNA** (topology-agnostic, NeurIPS 2025), **CodeBrain** (ICLR 2026) | Newer and topology-agnostic; benchmark results are mixed |
+| B | NeuroRVQ, BrainRVQ, MSBraM, CSBrain | Multi-scale and residual-VQ tokenizers; watchlist |
+
+#### Audio
+
+| Tier | Model | Task | Why |
+|---|---|---|---|
+| A | **BEATs**, **EAT** | classification / embeddings | Still the reference self-supervised AudioSet encoders (about 48–50 mAP on AS-2M) |
+| A | **TF-GridNet**, **SepReformer**, MossFormer2 | separation | Strong WSJ0-2mix results (SepReformer-L reported at 24.2 dB SI-SNRi) |
+| A | Mamba separators (e.g. SPMamba/DPMamba) | separation | Linear-complexity long-sequence separation; uses `nn.ssm` |
+| B | CAM++ / ERes2NetV2, WavLM-based speaker models | speaker verification | Successors to our ECAPA-TDNN |
+| B | SSLAM, BAT | classification | Claimed improvements over EAT/BEATs; secondary sources only so far |
+| B | Flow-matching and early-exit separators | separation | Generative and adaptive-compute directions; watchlist |
+
+#### RF / communications
+
+| Tier | Model | Why |
+|---|---|---|
+| A | TorchSig-style 1D baselines (EfficientNet-1D, XCiT-1D), MCLDNN | Strong supervised modulation-recognition baselines; needed with a Sig53 loader |
+| A | **RF-Transformer / DETR-1D detector** | Wideband detection (already in the Phase 3 plan); builds on `BaseSignalDetector`, `nms_1d` and `mean_average_precision_1d` |
+| B | **IQFM** | Foundation model operating directly on raw IQ; modulation classification and RF fingerprinting |
+| B | **LWM-Spectro** | Spectrogram foundation model pretrained on 9.2M IQ spectrograms |
+| B | RFShape | Small (7.4M) encoder pretrained only on synthetic IQ; fits our `SyntheticModulationDataset` |
+| B | EMind, Radio-FM | Multi-task electromagnetic or radio models; watchlist |
+
+### 16.4 Watchlist
+
+Preprint-only or unverified claims are tracked in
+`benchmarks/WATCHLIST.md`, with the claim, source and date checked. They
+move to Tier B once weights are available and one result is reproduced.
+Initial entries: TimeH2O, Timestral (forecasting); BrainRVQ, NeuroRVQ,
+MSBraM (EEG); RELAY/LAEF, ECG-Fyler (ECG); SSLAM, BAT (audio); Radio-FM,
+RFPrompt, EMind (RF).
+
+### 16.5 Phases
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **5. Foundations** | §16.2 infrastructure; CRPS/WQL metrics; LoRA; `nn.ssm`; benchmark harness with GIFT-Eval + UCR + PTB-XL | Harness reproduces our own ModernTCN/PatchTST/InceptionTime numbers end to end in CI (small subsets) |
+| **6. Time-series FMs** | Chronos-2, TimesFM, Moirai 2, TTM; DLinear/iTransformer/TimeMixer; MultiRocket/Hydra; MOMENT | Each reproduces one published GIFT-Eval or fev-bench number within ±2% relative |
+| **7. Biomedical FMs** | HuBERT-ECG, ECG-FM/ECGFounder, LaBraM, CBraMod; montage embeddings; Chapman loader | PTB-XL macro-AUROC and one EEG-FM-Bench task reproduced; baselines reported next to them |
+| **8. Audio & RF** | BEATs, EAT, TF-GridNet, SepReformer, a Mamba separator; Sig53 loader, TorchSig baselines, RF-Transformer detector; IQFM if weights allow | ESC-50 / AS-20K and WSJ0-2mix numbers reproduced; Sig53 accuracy reported |
+
+Each phase keeps the project's existing rules: small commits, unit tests for
+every component, docs pages and an example notebook per domain, and no
+compiled kernel without a PyTorch fallback and a parity test.
+
+### 16.6 Sources consulted
+
+- GIFT-Eval benchmark: https://arxiv.org/abs/2410.10393
+- Fine-tuning study citing the April 2026 GIFT-Eval snapshot: https://arxiv.org/abs/2607.23146
+- TimeH2O preprint (unverified leaderboard claims): https://arxiv.org/abs/2612.13597
+- EEG: ICLR 2026 evaluation of EEG foundation models (https://proceedings.iclr.cc/paper_files/paper/2026/file/f0f39b7686634fc81ca0112566b2c05f-Paper-Conference.pdf); EEG-FM-Bench (https://arxiv.org/abs/2508.17742); CBraMod (https://arxiv.org/abs/2412.07236); controlled evaluation (https://arxiv.org/abs/2610.32067)
+- ECG: holistic ECG-FM benchmark (https://arxiv.org/abs/2601.21830); open ECG/PPG model review (https://www.nature.com/articles/s41746-026-03101-7); HuBERT-ECG (https://github.com/Edoar-do/HuBERT-ECG); LAEF (https://arxiv.org/abs/2608.03690)
+- Audio: EAT (https://ijcai.org/proceedings/2024/421); separation survey (https://www.mdpi.com/2504-2289/9/11/289)
+- RF: IQFM (https://arxiv.org/abs/2506.06718); LWM-Spectro (https://arxiv.org/abs/2601.08780); RFShape (https://arxiv.org/abs/2611.03947); EMind (https://arxiv.org/abs/2508.18785)
