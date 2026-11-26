@@ -116,5 +116,6 @@ nav:
       - training: api/training.md
       - evaluation: api/evaluation.md
       - hub: api/hub.md
+  - Design & roadmap: design.md
   - Development: development.md
   - Changelog: changelog.md
