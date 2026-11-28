@@ -12,8 +12,9 @@ and attention uses SDPA kernels.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 import torch
 import torch.nn as nn
@@ -64,18 +65,63 @@ class PatchTSTConfig(ClassificationConfig):
         return n + 1 if self.padding_patch else n
 
 
+_DEFAULT_CONTEXT = 512
+_SEQ_LENGTH_DEPRECATION = (
+    "`seq_length` is deprecated for PatchTSTForecasterConfig; use `context_length` "
+    "(the name every SignalKit forecaster uses)"
+)
+
+
 @dataclass
 class PatchTSTForecasterConfig(PatchTSTConfig):
+    """PatchTST forecaster config.
+
+    ``context_length`` is the input window, as for every other forecaster.
+    ``seq_length`` is a deprecated alias kept for backward compatibility; it
+    always mirrors ``context_length`` (the shared backbone reads it), and
+    configs saved by older versions with only ``seq_length`` load silently.
+    """
+
     model_type = "patch_tst_forecaster"
 
     num_classes: Optional[int] = None
-    seq_length: int = 512
+    seq_length: Optional[int] = None  # deprecated alias of context_length
     prediction_length: int = 96
+    context_length: Optional[int] = None  # defaults to 512
+
+    def __post_init__(self):
+        ctx, seq = self.context_length, self.seq_length
+        if ctx is None:
+            if seq is not None:
+                warnings.warn(_SEQ_LENGTH_DEPRECATION, DeprecationWarning, stacklevel=3)
+            ctx = seq if seq is not None else _DEFAULT_CONTEXT
+        elif seq is not None and seq != ctx:
+            raise ValueError(
+                f"context_length={ctx} and its deprecated alias seq_length={seq} disagree"
+            )
+        self.context_length = ctx
+        super().__post_init__()
 
     def validate(self) -> None:
+        self.seq_length = self.context_length  # keep the alias in sync (also after update())
         super().validate()
         if self.prediction_length < 1:
             raise ValueError("prediction_length must be >= 1 for forecasting")
+
+    @classmethod
+    def from_dict(cls, config_dict: dict[str, Any]) -> PatchTSTForecasterConfig:
+        d = dict(config_dict)
+        if d.get("context_length") is None and d.get("seq_length") is not None:
+            d["context_length"] = d.pop("seq_length")  # config saved by an older version
+        return super().from_dict(d)
+
+    def update(self, **kwargs: Any) -> PatchTSTForecasterConfig:
+        if "seq_length" in kwargs:
+            seq = kwargs.pop("seq_length")
+            warnings.warn(_SEQ_LENGTH_DEPRECATION, DeprecationWarning, stacklevel=2)
+            if kwargs.setdefault("context_length", seq) != seq:
+                raise ValueError("context_length and its deprecated alias seq_length disagree")
+        return super().update(**kwargs)
 
 
 class PatchEmbedding(nn.Module):
@@ -222,8 +268,8 @@ class PatchTSTForecaster(BaseSignalForecaster):
 
     def _forecast(self, past: torch.Tensor) -> torch.Tensor:
         b, c, t = past.shape
-        if t != self.config.seq_length:
-            raise ValueError(f"Expected context length {self.config.seq_length}, got {t}")
+        if t != self.config.context_length:
+            raise ValueError(f"Expected context length {self.config.context_length}, got {t}")
         x = self.revin.normalize(past) if self.revin is not None else past
         z = self.backbone(x.reshape(b * c, t))  # (B*C, N, D)
         y = self.head(z).view(b, c, self.prediction_length)
