@@ -112,7 +112,7 @@ def test_tcn_forecaster_shapes_and_loss():
 def test_patch_tst_forecaster_shapes_and_revin():
     cfg = PatchTSTForecasterConfig(
         in_channels=2,
-        seq_length=96,
+        context_length=96,
         prediction_length=24,
         patch_length=16,
         stride=8,
