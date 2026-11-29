@@ -24,3 +24,13 @@ All notable changes to this project are documented here. The format follows
   detection metrics; `build_compute_metrics`.
 - Inference: `signalkit.pipeline` loading model and saved preprocessing.
 - CI: lint, test matrix, no-extension and minimal-dependency jobs; wheels.
+
+### Changed
+- `PatchTSTForecasterConfig` takes `context_length`, like every other
+  forecaster. All forecasters now share `context_length` /
+  `prediction_length`.
+
+### Deprecated
+- `PatchTSTForecasterConfig(seq_length=...)`: use `context_length`. The
+  alias still works (with a `DeprecationWarning`) and configs saved by older
+  versions load without changes.
