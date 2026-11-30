@@ -1,9 +1,9 @@
-"""Tests for signalkit.core.signal."""
+"""Tests for unisignal.core.signal."""
 
 import pytest
 import torch
 
-from signalkit.core.signal import SignalData, SignalMetadata
+from unisignal.core.signal import SignalData, SignalMetadata
 
 
 # --- SignalMetadata Tests ---

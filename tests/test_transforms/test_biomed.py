@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from signalkit.core.signal import SignalData, SignalMetadata
-from signalkit.transforms import (
+from unisignal.core.signal import SignalData, SignalMetadata
+from unisignal.transforms import (
     BandpassFilter,
     BaselineWanderRemoval,
     HighpassFilter,
@@ -96,7 +96,7 @@ def test_baseline_wander_removal(method):
 
 
 def test_median_filter_torch_matches_scipy():
-    from signalkit.transforms.biomed import _median_filter, _median_filter_torch
+    from unisignal.transforms.biomed import _median_filter, _median_filter_torch
 
     x = torch.randn(2, 300)
     assert torch.allclose(_median_filter(x, 31), _median_filter_torch(x, 31))

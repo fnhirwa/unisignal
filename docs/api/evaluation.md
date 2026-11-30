@@ -1,5 +1,5 @@
-# signalkit.evaluation
+# unisignal.evaluation
 
-::: signalkit.evaluation.compute
+::: unisignal.evaluation.compute
 
-::: signalkit.evaluation.metrics
+::: unisignal.evaluation.metrics

@@ -1,6 +1,6 @@
 # Inference
 
-[`signalkit.pipeline`][signalkit.inference.pipeline] wraps a model and its
+[`unisignal.pipeline`][unisignal.inference.pipeline] wraps a model and its
 preprocessing into one callable. It accepts:
 
 - a directory written by `save_pretrained` or `SignalTrainer.save_model`
@@ -9,13 +9,13 @@ preprocessing into one callable. It accepts:
 
 ```python
 import torch
-import signalkit
-from signalkit.models import create
-from signalkit.transforms import Normalize
+import unisignal
+from unisignal.models import create
+from unisignal.transforms import Normalize
 
 model = create("resnet1d", in_channels=1, num_classes=3, base_filters=8,
                label_names=["normal", "afib", "other"])
-pipe = signalkit.pipeline(model, preprocessor=Normalize("zscore"), device="cpu")
+pipe = unisignal.pipeline(model, preprocessor=Normalize("zscore"), device="cpu")
 
 print(pipe(torch.randn(1, 500)))                        # one input -> one result
 results = pipe([torch.randn(1, 500), torch.randn(400)], top_k=1)   # list -> list

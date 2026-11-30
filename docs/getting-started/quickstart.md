@@ -6,8 +6,8 @@ serves it. It runs in under a minute on a CPU.
 ## 1. Data and preprocessing
 
 ```python
-from signalkit.data import SyntheticSignalDataset
-from signalkit.transforms import AddGaussianNoise, Normalize, TransformPipeline
+from unisignal.data import SyntheticSignalDataset
+from unisignal.transforms import AddGaussianNoise, Normalize, TransformPipeline
 
 preprocess = TransformPipeline([Normalize("zscore")])
 augment = TransformPipeline([AddGaussianNoise(snr_range=(10.0, 30.0), p=0.5), Normalize("zscore")])
@@ -26,7 +26,7 @@ target (`labels` for classification).
 ## 2. Model
 
 ```python
-from signalkit.models import create
+from unisignal.models import create
 
 model = create(
     "inception_time",
@@ -45,8 +45,8 @@ construct one directly with `InceptionTime(InceptionTimeConfig(...))`.
 ## 3. Training
 
 ```python
-from signalkit.evaluation import build_compute_metrics
-from signalkit.training import SignalTrainer, TrainingArguments
+from unisignal.evaluation import build_compute_metrics
+from unisignal.training import SignalTrainer, TrainingArguments
 
 args = TrainingArguments(
     output_dir="./results",
@@ -74,10 +74,10 @@ restored.
 ## 4. Save and serve
 
 ```python
-import signalkit
+import unisignal
 
 final_dir = trainer.save_model()       # config.json, model.safetensors, preprocessor.json
-pipe = signalkit.pipeline(str(final_dir), device="cpu")
+pipe = unisignal.pipeline(str(final_dir), device="cpu")
 
 raw = SyntheticSignalDataset(num_samples=1, seed=7, **common)[0]["signal"]
 print(pipe(raw, top_k=2))

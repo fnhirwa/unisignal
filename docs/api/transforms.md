@@ -1,15 +1,15 @@
-# signalkit.transforms
+# unisignal.transforms
 
-::: signalkit.transforms.base
+::: unisignal.transforms.base
 
-::: signalkit.transforms.pipeline
+::: unisignal.transforms.pipeline
 
-::: signalkit.transforms.common
+::: unisignal.transforms.common
 
-::: signalkit.transforms.audio
+::: unisignal.transforms.audio
 
-::: signalkit.transforms.rf
+::: unisignal.transforms.rf
 
-::: signalkit.transforms.biomed
+::: unisignal.transforms.biomed
 
-::: signalkit.transforms.functional
+::: unisignal.transforms.functional

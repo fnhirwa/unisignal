@@ -1,9 +1,9 @@
-# signalkit.core
+# unisignal.core
 
-::: signalkit.core.signal
+::: unisignal.core.signal
 
-::: signalkit.core.config
+::: unisignal.core.config
 
-::: signalkit.core.tags
+::: unisignal.core.tags
 
-::: signalkit.core.registry
+::: unisignal.core.registry

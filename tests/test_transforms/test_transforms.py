@@ -1,9 +1,9 @@
-"""Tests for signalkit.transforms."""
+"""Tests for unisignal.transforms."""
 
 import pytest
 import torch
 
-from signalkit.transforms import (
+from unisignal.transforms import (
     AddGaussianNoise,
     CenterCrop,
     Normalize,

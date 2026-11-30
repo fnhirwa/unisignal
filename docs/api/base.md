@@ -1,15 +1,15 @@
-# signalkit.base
+# unisignal.base
 
 Task base classes that define the model contracts.
 
-::: signalkit.base.model
+::: unisignal.base.model
 
-::: signalkit.base.classification
+::: unisignal.base.classification
 
-::: signalkit.base.forecasting
+::: unisignal.base.forecasting
 
-::: signalkit.base.separation
+::: unisignal.base.separation
 
-::: signalkit.base.denoising
+::: unisignal.base.denoising
 
-::: signalkit.base.detection
+::: unisignal.base.detection

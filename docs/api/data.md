@@ -1,21 +1,21 @@
-# signalkit.data
+# unisignal.data
 
-::: signalkit.data.signal_dataset
+::: unisignal.data.signal_dataset
 
-::: signalkit.data.collators
+::: unisignal.data.collators
 
-::: signalkit.data.io
+::: unisignal.data.io
 
-::: signalkit.data.utils
+::: unisignal.data.utils
 
 ## Dataset loaders
 
-::: signalkit.data.timeseries.ucr
+::: unisignal.data.timeseries.ucr
 
-::: signalkit.data.biomed.ptbxl
+::: unisignal.data.biomed.ptbxl
 
-::: signalkit.data.audio.esc50
+::: unisignal.data.audio.esc50
 
-::: signalkit.data.audio.speech_commands
+::: unisignal.data.audio.speech_commands
 
-::: signalkit.data.rf.radioml
+::: unisignal.data.rf.radioml

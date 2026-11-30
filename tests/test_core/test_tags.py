@@ -1,10 +1,10 @@
-"""Tests for signalkit.core.tags."""
+"""Tests for unisignal.core.tags."""
 
 import pytest
 import torch.nn as nn
 
-from signalkit.core.signal import SignalMetadata
-from signalkit.core.tags import (
+from unisignal.core.signal import SignalMetadata
+from unisignal.core.tags import (
     TagMixin,
     check_compatibility,
     filter_by_tags,

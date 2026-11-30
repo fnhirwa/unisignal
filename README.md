@@ -1,4 +1,4 @@
-# SignalKit
+# UniSignal
 
 A unified deep learning library for signal processing across domains: audio,
 RF/communications, biomedical (ECG/EEG) and general time series.
@@ -30,17 +30,17 @@ Optional extras:
 If a C compiler is available, installing also builds an optional Cython/OpenMP
 kernel for MiniRocket (about 40x faster than the PyTorch CPU path). Without a
 compiler the build is skipped and the pure-PyTorch implementation is used.
-Set `SIGNALKIT_NO_EXT=1` to skip the build on purpose.
+Set `UNISIGNAL_NO_EXT=1` to skip the build on purpose.
 
 ## Quick start
 
 ```python
-import signalkit
-from signalkit.data import SyntheticSignalDataset
-from signalkit.evaluation import build_compute_metrics
-from signalkit.models import create
-from signalkit.training import SignalTrainer, TrainingArguments
-from signalkit.transforms import Normalize, TransformPipeline
+import unisignal
+from unisignal.data import SyntheticSignalDataset
+from unisignal.evaluation import build_compute_metrics
+from unisignal.models import create
+from unisignal.training import SignalTrainer, TrainingArguments
+from unisignal.transforms import Normalize, TransformPipeline
 
 preprocess = TransformPipeline([Normalize("zscore")])
 train_ds = SyntheticSignalDataset(num_samples=512, num_classes=4, num_channels=2, transform=preprocess)
@@ -59,7 +59,7 @@ trainer = SignalTrainer(
 trainer.train()
 final_dir = trainer.save_model()      # config.json + model.safetensors + preprocessor.json
 
-pipe = signalkit.pipeline(str(final_dir))   # also accepts a Hub repo id
+pipe = unisignal.pipeline(str(final_dir))   # also accepts a Hub repo id
 signal = eval_ds[0]["signal"]               # (channels, time) tensor, array or file path
 pipe(signal, top_k=3)                       # -> [{"label": ..., "score": ...}, ...]
 ```
@@ -79,7 +79,7 @@ Conv-TasNet source separation, and MiniRocket.
 
 ## Models
 
-All models are registered. `signalkit.models.list_models(domain="biomedical")`
+All models are registered. `unisignal.models.list_models(domain="biomedical")`
 filters them, `create(name, **config)` builds one, and
 `AutoModel.from_pretrained(path_or_repo)` reloads any saved model.
 
@@ -170,7 +170,7 @@ pip install -e ".[dev,docs]"
 python setup.py build_ext --inplace    # optional Cython kernels
 pytest                                 # unit, end-to-end, docs and notebook tests
 mkdocs serve                           # docs preview
-ruff check signalkit tests && ruff format --check signalkit tests
+ruff check unisignal tests && ruff format --check unisignal tests
 ```
 
 CI ([.github/workflows/ci.yml](https://github.com/fnhirwa/signalkit/blob/main/.github/workflows/ci.yml)) runs:

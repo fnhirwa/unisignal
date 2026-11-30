@@ -1,5 +1,5 @@
-# signalkit.nn
+# unisignal.nn
 
-::: signalkit.nn.attention
+::: unisignal.nn.attention
 
-::: signalkit.nn.layers
+::: unisignal.nn.layers

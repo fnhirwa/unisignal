@@ -1,7 +1,7 @@
-# signalkit.training
+# unisignal.training
 
-::: signalkit.training.args
+::: unisignal.training.args
 
-::: signalkit.training.trainer
+::: unisignal.training.trainer
 
-::: signalkit.training.callbacks
+::: unisignal.training.callbacks

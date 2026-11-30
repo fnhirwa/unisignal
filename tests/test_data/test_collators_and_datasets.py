@@ -5,8 +5,8 @@ import pytest
 import torch
 from torch.utils.data import DataLoader
 
-from signalkit.core.signal import SignalData, SignalMetadata
-from signalkit.data import (
+from unisignal.core.signal import SignalData, SignalMetadata
+from unisignal.data import (
     SignalCollator,
     SyntheticSignalDataset,
     TensorSignalDataset,
@@ -14,7 +14,7 @@ from signalkit.data import (
     collate_values,
     default_collator,
 )
-from signalkit.transforms import Resample
+from unisignal.transforms import Resample
 
 
 def test_collator_complex_layout_pads_time_axis():

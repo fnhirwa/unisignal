@@ -1,7 +1,7 @@
 # Development
 
 ```bash
-git clone https://github.com/fnhirwa/signalkit && cd signalkit
+git clone https://github.com/fnhirwa/signalkit && cd unisignal
 pip install -e ".[dev,docs]"
 python setup.py build_ext --inplace     # optional Cython kernels
 pre-commit install
@@ -12,7 +12,7 @@ pre-commit install
 ```bash
 pytest                                     # full suite; CUDA tests skip without a GPU
 pytest tests/test_docs.py                  # runs the code in these docs
-ruff check signalkit tests && ruff format --check signalkit tests
+ruff check unisignal tests && ruff format --check unisignal tests
 ```
 
 Blocks fenced as ` ```python ` in `docs/` are executed by `tests/test_docs.py`,
@@ -41,14 +41,14 @@ site without deploying it.
 
 ## Native extensions
 
-Cython sources live in `signalkit/_ext/*.pyx`. Every compiled kernel must
+Cython sources live in `unisignal/_ext/*.pyx`. Every compiled kernel must
 have a pure-PyTorch fallback and a test that compares the two
 implementations. `setup.py` compiles with OpenMP on Linux and Windows, builds
 single-threaded on macOS, and never fails the install.
 
 ## Releasing
 
-1. Update `version` in `pyproject.toml` and `signalkit/__init__.py`, and
+1. Update `version` in `pyproject.toml` and `unisignal/__init__.py`, and
    update `CHANGELOG.md`.
 2. Tag `vX.Y.Z` and publish a GitHub release. `wheels.yml` builds the sdist
    and wheels, smoke-tests the Linux wheel, and publishes to PyPI through

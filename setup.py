@@ -1,11 +1,11 @@
-"""Build script for SignalKit's optional Cython extensions.
+"""Build script for UniSignal's optional Cython extensions.
 
 Metadata lives in pyproject.toml. Extensions are compiled with OpenMP where
 the toolchain supports it; if Cython, numpy headers or a C compiler are
 missing (or compilation fails) the package still installs and falls back to
 its pure-PyTorch implementations.
 
-Set SIGNALKIT_NO_EXT=1 to skip building extensions entirely.
+Set UNISIGNAL_NO_EXT=1 to skip building extensions entirely.
 """
 
 import os
@@ -14,7 +14,7 @@ import sys
 from setuptools import setup
 from setuptools.command.build_ext import build_ext
 
-EXTENSIONS = ["signalkit/_ext/_minirocket.pyx", "signalkit/_ext/_peaks.pyx"]
+EXTENSIONS = ["unisignal/_ext/_minirocket.pyx", "unisignal/_ext/_peaks.pyx"]
 
 
 def _openmp_flags():
@@ -33,7 +33,7 @@ class OptionalBuildExt(build_ext):
         try:
             super().run()
         except Exception as err:  # noqa: BLE001
-            self.warn(f"Skipping SignalKit C extensions: {err}")
+            self.warn(f"Skipping UniSignal C extensions: {err}")
 
     def build_extension(self, ext):
         try:
@@ -43,7 +43,7 @@ class OptionalBuildExt(build_ext):
 
 
 def get_extensions():
-    if os.environ.get("SIGNALKIT_NO_EXT"):
+    if os.environ.get("UNISIGNAL_NO_EXT"):
         return []
     try:
         import numpy as np

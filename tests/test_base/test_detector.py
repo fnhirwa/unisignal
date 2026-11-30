@@ -33,7 +33,7 @@ def test_detector_detection_structure():
 
 
 def test_box_iou_1d():
-    from signalkit.base import box_iou_1d
+    from unisignal.base import box_iou_1d
 
     a = torch.tensor([[0, 10], [5, 15]])
     b = torch.tensor([[0, 10], [10, 20], [20, 30]])
@@ -45,7 +45,7 @@ def test_box_iou_1d():
 
 
 def test_nms_1d_suppresses_overlaps():
-    from signalkit.base import nms_1d
+    from unisignal.base import nms_1d
 
     boxes = torch.tensor([[0, 100], [5, 105], [200, 300], [210, 290]])
     scores = torch.tensor([0.9, 0.8, 0.7, 0.95])
@@ -54,7 +54,7 @@ def test_nms_1d_suppresses_overlaps():
 
 
 def test_nms_1d_empty():
-    from signalkit.base import nms_1d
+    from unisignal.base import nms_1d
 
     assert nms_1d(torch.empty(0, 2), torch.empty(0)).numel() == 0
 

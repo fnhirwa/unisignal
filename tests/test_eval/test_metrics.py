@@ -1,9 +1,9 @@
-"""Tests for signalkit.evaluation.metrics."""
+"""Tests for unisignal.evaluation.metrics."""
 
 import pytest
 import torch
 
-from signalkit.evaluation.metrics import accuracy, f1_macro, mae, mse, si_snr, snr
+from unisignal.evaluation.metrics import accuracy, f1_macro, mae, mse, si_snr, snr
 
 
 def test_accuracy_perfect_predictions():

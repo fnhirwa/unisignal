@@ -40,7 +40,7 @@ def build(path: Path) -> float:
 
 
 def main(names: list[str]) -> None:
-    os.environ.pop("SIGNALKIT_FAST", None)  # full-size runs for the published outputs
+    os.environ.pop("UNISIGNAL_FAST", None)  # full-size runs for the published outputs
     os.environ["PYTHONPATH"] = os.pathsep.join(
         filter(None, [str(ROOT), os.environ.get("PYTHONPATH")])
     )

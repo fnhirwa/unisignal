@@ -2,7 +2,7 @@
 
 import torch
 
-from signalkit.models import PatchTST, PatchTSTConfig
+from unisignal.models import PatchTST, PatchTSTConfig
 
 from .general_helpers import count_params, make_model_and_input
 

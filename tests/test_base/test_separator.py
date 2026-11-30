@@ -30,7 +30,7 @@ def test_separator_si_snr_loss_used():
 
 
 def test_pairwise_si_snr_matches_direct():
-    from signalkit.base import pairwise_si_snr, si_snr_loss
+    from unisignal.base import pairwise_si_snr, si_snr_loss
 
     est, ref = torch.randn(3, 2, 400), torch.randn(3, 2, 400)
     pair = pairwise_si_snr(est, ref)
@@ -40,7 +40,7 @@ def test_pairwise_si_snr_matches_direct():
 
 
 def test_pit_recovers_swapped_sources():
-    from signalkit.base import pit_si_snr, reorder_sources
+    from unisignal.base import pit_si_snr, reorder_sources
 
     ref = torch.randn(4, 3, 800)
     perm = torch.tensor([2, 0, 1])
@@ -52,21 +52,21 @@ def test_pit_recovers_swapped_sources():
 
 
 def test_pit_loss_invariant_to_permutation():
-    from signalkit.base import pit_si_snr_loss
+    from unisignal.base import pit_si_snr_loss
 
     est, ref = torch.randn(2, 2, 300), torch.randn(2, 2, 300)
     assert torch.allclose(pit_si_snr_loss(est, ref), pit_si_snr_loss(est.flip(1), ref))
 
 
 def test_pit_handles_multichannel_sources():
-    from signalkit.base import pit_si_snr_loss
+    from unisignal.base import pit_si_snr_loss
 
     est, ref = torch.randn(2, 2, 3, 100), torch.randn(2, 2, 3, 100)
     assert torch.isfinite(pit_si_snr_loss(est, ref))
 
 
 def test_si_snr_scale_invariant():
-    from signalkit.base import si_snr_loss
+    from unisignal.base import si_snr_loss
 
     ref = torch.randn(2, 2, 500)
     est = ref + 0.1 * torch.randn_like(ref)

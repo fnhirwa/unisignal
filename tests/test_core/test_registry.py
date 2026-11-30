@@ -1,9 +1,9 @@
-"""Tests for signalkit.core.registry."""
+"""Tests for unisignal.core.registry."""
 
 import pytest
 import torch.nn as nn
 
-from signalkit.core.registry import MODEL_REGISTRY, Registry
+from unisignal.core.registry import MODEL_REGISTRY, Registry
 
 
 @pytest.fixture

@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from signalkit.models import (
+from unisignal.models import (
     TCN,
     InceptionTime,
     InceptionTimeConfig,
@@ -18,7 +18,7 @@ from signalkit.models import (
     TCNForecaster,
     TCNForecasterConfig,
 )
-from signalkit.models.general.tcn import receptive_field
+from unisignal.models.general.tcn import receptive_field
 
 
 def _small_inception(**kw):
@@ -33,7 +33,7 @@ def test_inception_even_kernels_preserve_length():
 
 
 def test_inception_ensemble_save_load_round_trip(tmp_path):
-    from signalkit.models import AutoModel, InceptionTimeEnsembleConfig
+    from unisignal.models import AutoModel, InceptionTimeEnsembleConfig
 
     cfg = InceptionTimeEnsembleConfig.from_dict(
         {**_small_inception().to_dict(), "ensemble_size": 2}

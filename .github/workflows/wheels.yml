@@ -58,8 +58,8 @@ jobs:
       - name: Install wheel and check the compiled kernel
         run: |
           pip install --extra-index-url https://download.pytorch.org/whl/cpu \
-            --find-links wheelhouse --only-binary signalkit signalkit
-          python -c "from signalkit._ext import HAS_MINIROCKET_EXT as ok; assert ok"
+            --find-links wheelhouse --only-binary unisignal unisignal
+          python -c "from unisignal._ext import HAS_MINIROCKET_EXT as ok; assert ok"
 
   publish:
     if: github.event_name == 'release'

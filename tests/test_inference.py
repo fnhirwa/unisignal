@@ -4,18 +4,18 @@ import numpy as np
 import pytest
 import torch
 
-import signalkit
-from signalkit.base.classification import BaseSignalClassifier
-from signalkit.core.config import ClassificationConfig
-from signalkit.inference import SignalPipeline
-from signalkit.models import (
+import unisignal
+from unisignal.base.classification import BaseSignalClassifier
+from unisignal.core.config import ClassificationConfig
+from unisignal.inference import SignalPipeline
+from unisignal.models import (
     ResNet1D,
     ResNet1DConfig,
     TCNForecaster,
     TCNForecasterConfig,
 )
-from signalkit.models.audio.conv_tasnet import ConvTasNet, ConvTasNetConfig
-from signalkit.transforms import Normalize, TransformPipeline
+from unisignal.models.audio.conv_tasnet import ConvTasNet, ConvTasNetConfig
+from unisignal.transforms import Normalize, TransformPipeline
 
 
 class NoMaskClassifier(BaseSignalClassifier):
@@ -43,7 +43,7 @@ def small_resnet(**kw):
 
 def test_single_input_returns_ranked_labels():
     model = small_resnet(label_names=["a", "b", "c"])
-    pipe = signalkit.pipeline(model, device="cpu")
+    pipe = unisignal.pipeline(model, device="cpu")
     out = pipe(torch.randn(200))
     assert [r["label"] for r in out] != [] and {r["label"] for r in out} == {"a", "b", "c"}
     scores = [r["score"] for r in out]
@@ -95,7 +95,7 @@ def test_from_pretrained_applies_saved_preprocessor(tmp_path):
     model = small_resnet()
     model.save_pretrained(tmp_path)
     TransformPipeline([Normalize("zscore")]).save(tmp_path)
-    pipe = signalkit.pipeline(str(tmp_path), device="cpu")
+    pipe = unisignal.pipeline(str(tmp_path), device="cpu")
     assert pipe.preprocessor is not None
     x = 5.0 + 3.0 * torch.randn(1, 128)
     expected = model.predict_proba(Normalize("zscore")(x).unsqueeze(0))[0]
@@ -107,7 +107,7 @@ def test_from_pretrained_applies_saved_preprocessor(tmp_path):
 
 
 def test_numpy_and_wav_inputs(tmp_path):
-    from signalkit.data.io import save_audio
+    from unisignal.data.io import save_audio
 
     model = small_resnet()
     pipe = SignalPipeline(model, device="cpu")

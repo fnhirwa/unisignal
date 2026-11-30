@@ -7,7 +7,7 @@ device and dtype, so repeated calls do not rebuild them.
 
 ```python
 import torch
-from signalkit.transforms import MelSpectrogram, Normalize, TransformPipeline
+from unisignal.transforms import MelSpectrogram, Normalize, TransformPipeline
 
 pipe = TransformPipeline([Normalize("peak"), MelSpectrogram(sample_rate=16000, n_mels=64, to_db=True)])
 spec = pipe(torch.randn(1, 16000))
@@ -64,8 +64,8 @@ it from `SignalData` metadata when the argument is omitted:
 
 ```python
 import torch
-from signalkit import SignalData, SignalMetadata
-from signalkit.transforms import BandpassFilter
+from unisignal import SignalData, SignalMetadata
+from unisignal.transforms import BandpassFilter
 
 ecg = SignalData(torch.randn(12, 5000), metadata=SignalMetadata(sample_rate=500))
 clean = BandpassFilter(0.5, 40.0)(ecg)                 # sample rate from metadata
@@ -79,7 +79,7 @@ Random transforms take a probability `p`. `RandomApply` and `OneOf` compose
 other transforms:
 
 ```python
-from signalkit.transforms import AddGaussianNoise, OneOf, RandomApply, RandomGain, TimeMask
+from unisignal.transforms import AddGaussianNoise, OneOf, RandomApply, RandomGain, TimeMask
 
 augment = RandomApply([OneOf([AddGaussianNoise(), RandomGain()]), TimeMask(max_mask_length=20)], p=0.8)
 ```
@@ -91,7 +91,7 @@ and it is saved next to every checkpoint. The
 [inference pipeline](inference.md) loads it again automatically:
 
 ```python
-from signalkit.transforms import BandpassFilter, Normalize, TransformPipeline
+from unisignal.transforms import BandpassFilter, Normalize, TransformPipeline
 
 pipe = TransformPipeline([BandpassFilter(0.5, 40.0, sample_rate=500), Normalize("zscore")])
 path = pipe.save("./preproc")                 # ./preproc/preprocessor.json
@@ -100,4 +100,4 @@ print(restored)
 ```
 
 Only registered transforms can be serialized; see
-[Extending SignalKit](extending.md#custom-transforms).
+[Extending UniSignal](extending.md#custom-transforms).

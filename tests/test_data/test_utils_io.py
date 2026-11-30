@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 import torch
 
-from signalkit.data.io import load_audio, read_wfdb, read_wfdb_header, save_audio, write_wfdb
-from signalkit.data.utils import (
+from unisignal.data.io import load_audio, read_wfdb, read_wfdb_header, save_audio, write_wfdb
+from unisignal.data.utils import (
     check_integrity,
     download_and_extract,
     download_url,
@@ -20,7 +20,7 @@ from signalkit.data.utils import (
 
 def test_download_url_file_scheme_and_checksum(tmp_path):
     src = tmp_path / "src.bin"
-    src.write_bytes(b"signalkit" * 100)
+    src.write_bytes(b"unisignal" * 100)
     digest = file_hash(src)
     out = download_url(src.as_uri(), tmp_path / "dl", checksum=digest)
     assert out.read_bytes() == src.read_bytes()

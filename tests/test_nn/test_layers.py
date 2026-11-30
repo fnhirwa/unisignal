@@ -1,10 +1,10 @@
-"""Tests for signalkit.nn building blocks."""
+"""Tests for unisignal.nn building blocks."""
 
 import pytest
 import torch
 import torch.nn as nn
 
-from signalkit.nn import (
+from unisignal.nn import (
     CausalConv1d,
     ConvNormAct1d,
     MaskedGlobalAvgPool1d,

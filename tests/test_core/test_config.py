@@ -1,7 +1,7 @@
-"""Tests for signalkit.core.config."""
+"""Tests for unisignal.core.config."""
 
-from signalkit.core.config import BaseConfig
-from signalkit.models import InceptionTimeConfig, PatchTSTConfig
+from unisignal.core.config import BaseConfig
+from unisignal.models import InceptionTimeConfig, PatchTSTConfig
 
 
 def test_base_config_to_dict():

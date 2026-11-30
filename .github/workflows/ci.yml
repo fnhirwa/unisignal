@@ -27,8 +27,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "ruff>=0.3"
-      - run: ruff check signalkit tests
-      - run: ruff format --check signalkit tests
+      - run: ruff check unisignal tests examples scripts
+      - run: ruff format --check unisignal tests examples scripts
 
   test:
     needs: lint
@@ -57,11 +57,11 @@ jobs:
           pip install -e ".[dev]"
           python setup.py build_ext --inplace
       - name: Check compiled extensions
-        run: python -c "from signalkit._ext import HAS_MINIROCKET_EXT as ok; assert ok, 'extension missing'"
+        run: python -c "from unisignal._ext import HAS_MINIROCKET_EXT as ok; assert ok, 'extension missing'"
       - name: Test
         run: >
           pytest -p no:cacheprovider -q
-          --cov=signalkit --cov-report=term-missing:skip-covered --cov-report=xml
+          --cov=unisignal --cov-report=term-missing:skip-covered --cov-report=xml
       - name: End-to-end example
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python examples/train_classifier.py --epochs 1 --output-dir ${{ runner.temp }}/example
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SIGNALKIT_NO_EXT: "1"
+      UNISIGNAL_NO_EXT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -87,7 +87,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
-      - run: python -c "from signalkit._ext import HAS_MINIROCKET_EXT as ok; assert not ok"
+      - run: python -c "from unisignal._ext import HAS_MINIROCKET_EXT as ok; assert not ok"
       - run: pytest -p no:cacheprovider -q
 
   min-deps:
@@ -106,8 +106,8 @@ jobs:
         run: |
           python - <<'PY'
           import torch
-          import signalkit.models as M
-          from signalkit.transforms import Normalize
+          import unisignal.models as M
+          from unisignal.transforms import Normalize
           model = M.create("inception_time", in_channels=2, num_classes=3)
           x = Normalize()(torch.randn(4, 2, 128))
           assert model(x)["logits"].shape == (4, 3)

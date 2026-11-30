@@ -2,7 +2,7 @@
 
 import torch
 
-from signalkit.models import TCN, TCNConfig
+from unisignal.models import TCN, TCNConfig
 
 from .general_helpers import count_params, make_model_and_input
 

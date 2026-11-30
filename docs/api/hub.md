@@ -1,5 +1,5 @@
-# signalkit.hub
+# unisignal.hub
 
-::: signalkit.hub.hub_mixin
+::: unisignal.hub.hub_mixin
 
-::: signalkit.hub.model_card
+::: unisignal.hub.model_card

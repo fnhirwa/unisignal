@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from signalkit.models import (
+from unisignal.models import (
     ECAPATDNN,
     AutoModel,
     ECAPATDNNConfig,
@@ -17,8 +17,8 @@ from signalkit.models import (
     ModernTCNForecaster,
     ModernTCNForecasterConfig,
 )
-from signalkit.models.audio.ecapa_tdnn import AttentiveStatsPool, Res2Conv1d
-from signalkit.models.general.modern_tcn import ModernTCNBlock
+from unisignal.models.audio.ecapa_tdnn import AttentiveStatsPool, Res2Conv1d
+from unisignal.models.general.modern_tcn import ModernTCNBlock
 
 
 def small_ecapa(**kw):

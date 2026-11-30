@@ -3,14 +3,14 @@
 import torch
 import torch.nn as nn
 
-from signalkit.base import (
+from unisignal.base import (
     BaseSignalClassifier,
     BaseSignalDenoiser,
     BaseSignalDetector,
     BaseSignalForecaster,
     BaseSignalSeparator,
 )
-from signalkit.core.config import BaseConfig
+from unisignal.core.config import BaseConfig
 
 
 class _TinyClassifier(BaseSignalClassifier):

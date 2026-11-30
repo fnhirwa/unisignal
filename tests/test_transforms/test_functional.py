@@ -1,11 +1,11 @@
-"""Numerical tests for signalkit.transforms.functional and common transforms."""
+"""Numerical tests for unisignal.transforms.functional and common transforms."""
 
 import numpy as np
 import pytest
 import torch
 
-from signalkit.core.signal import SignalData, SignalMetadata
-from signalkit.transforms import (
+from unisignal.core.signal import SignalData, SignalMetadata
+from unisignal.transforms import (
     Frame,
     Lambda,
     PadOrTrim,
@@ -16,7 +16,7 @@ from signalkit.transforms import (
     Spectrogram,
     ToDtype,
 )
-from signalkit.transforms import functional as SF
+from unisignal.transforms import functional as SF
 
 from .helpers import dominant_freq, requires_cuda, sine
 

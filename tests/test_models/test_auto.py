@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-import signalkit.models as models
-from signalkit.models import AutoModel, ResNet1D, ResNet1DConfig
+import unisignal.models as models
+from unisignal.models import AutoModel, ResNet1D, ResNet1DConfig
 
 
 def test_get_and_list():
@@ -42,7 +42,7 @@ def test_automodel_from_config():
 
 
 def test_automodel_errors(tmp_path):
-    from signalkit.core.config import BaseConfig
+    from unisignal.core.config import BaseConfig
 
     with pytest.raises(OSError):
         AutoModel()

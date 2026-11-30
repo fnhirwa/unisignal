@@ -1,4 +1,4 @@
-"""Train a classifier end to end and serve it with `signalkit.pipeline`.
+"""Train a classifier end to end and serve it with `unisignal.pipeline`.
 
 Runs on CPU in about a minute with synthetic data; swap in a real dataset
 (e.g. `UCRDataset`, `PTBXLDataset`, `ESC50Dataset`) for real work.
@@ -10,12 +10,12 @@ import argparse
 
 import torch
 
-import signalkit
-from signalkit.data import SyntheticSignalDataset
-from signalkit.evaluation import build_compute_metrics
-from signalkit.models import create, list_models
-from signalkit.training import EarlyStoppingCallback, SignalTrainer, TrainingArguments
-from signalkit.transforms import AddGaussianNoise, Normalize, TransformPipeline
+import unisignal
+from unisignal.data import SyntheticSignalDataset
+from unisignal.evaluation import build_compute_metrics
+from unisignal.models import create, list_models
+from unisignal.training import EarlyStoppingCallback, SignalTrainer, TrainingArguments
+from unisignal.transforms import AddGaussianNoise, Normalize, TransformPipeline
 
 
 def main():
@@ -67,7 +67,7 @@ def main():
     final_dir = trainer.save_model()
 
     # Inference: loads model + preprocessor.json from the saved directory.
-    pipe = signalkit.pipeline(str(final_dir))
+    pipe = unisignal.pipeline(str(final_dir))
     sample = SyntheticSignalDataset(num_samples=1, seed=7, **common)[0]
     print("prediction:", pipe(sample["signal"], top_k=2), "true:", sample["labels"])
 

@@ -1,7 +1,7 @@
 # sdist contents beyond the package itself (pyproject.toml lists package data).
 include LICENSE README.md CHANGELOG.md
 recursive-include tests *.py
-recursive-include signalkit/_ext *.pyx
+recursive-include unisignal/_ext *.pyx
 prune docs
 prune examples
 prune benchmarks

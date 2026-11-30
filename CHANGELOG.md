@@ -22,10 +22,14 @@ All notable changes to this project are documented here. The format follows
   checkpoint rotation, best-model restore and callbacks.
 - Evaluation: classification, multi-label, regression, separation and
   detection metrics; `build_compute_metrics`.
-- Inference: `signalkit.pipeline` loading model and saved preprocessing.
+- Inference: `unisignal.pipeline` loading model and saved preprocessing.
 - CI: lint, test matrix, no-extension and minimal-dependency jobs; wheels.
 
 ### Changed
+- Renamed the distribution and import package from `signalkit` to
+  `unisignal`: the `signalkit` name on PyPI belongs to an unrelated project
+  that also installs a top-level `signalkit` module. Environment variables
+  are now `UNISIGNAL_NO_EXT` and `UNISIGNAL_FAST`.
 - `PatchTSTForecasterConfig` takes `context_length`, like every other
   forecaster. All forecasters now share `context_length` /
   `prediction_length`.

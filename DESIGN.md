@@ -1,4 +1,4 @@
-# SignalKit: A Unified Deep Learning Library for Signal Processing
+# UniSignal: A Unified Deep Learning Library for Signal Processing
 
 **Version:** 0.1.0-alpha
 **Status:** Design Document
@@ -13,7 +13,7 @@ Deep learning for signal processing is fragmented. Audio researchers use SpeechB
 3. Share pretrained weights via a model hub
 4. Run training with modern distributed/mixed-precision support out of the box
 
-SignalKit fills this gap. It provides a task-oriented abstraction layer over PyTorch, with domain-specific signal representations, a registry system for models and datasets, and an Accelerate-based trainer.
+UniSignal fills this gap. It provides a task-oriented abstraction layer over PyTorch, with domain-specific signal representations, a registry system for models and datasets, and an Accelerate-based trainer.
 
 ## 2. Design Principles
 
@@ -26,7 +26,7 @@ SignalKit fills this gap. It provides a task-oriented abstraction layer over PyT
 ## 3. Architecture Overview
 
 ```
-signalkit/
+unisignal/
     core/
         signal.py             # SignalData, SignalMetadata
         registry.py           # Global model/dataset/transform/metric registry
@@ -82,7 +82,7 @@ signalkit/
 
 ## 4. Signal Representation Layer
 
-The fundamental design challenge: signals across domains differ in representation (real vs. complex, single vs. multichannel, with domain-specific metadata). SignalKit addresses this with `SignalData`, a thin wrapper that carries the tensor plus metadata.
+The fundamental design challenge: signals across domains differ in representation (real vs. complex, single vs. multichannel, with domain-specific metadata). UniSignal addresses this with `SignalData`, a thin wrapper that carries the tensor plus metadata.
 
 ```python
 @dataclass
@@ -509,11 +509,11 @@ class InceptionTime(BaseSignalClassifier):
     ...
 
 # Lookup
-model_cls = signalkit.models.get("inception_time")
+model_cls = unisignal.models.get("inception_time")
 model = model_cls(config)
 
 # List available
-signalkit.models.list(domain="audio", task="classification")
+unisignal.models.list(domain="audio", task="classification")
 # -> ["inception_time", "resnet1d", "patch_tst", "ast", ...]
 ```
 
@@ -568,12 +568,12 @@ Model cards are auto-generated with:
 ## 13. Usage Example (End-to-End)
 
 ```python
-import signalkit
-from signalkit.data.biomedical import PTBXLDataset
-from signalkit.models.general import InceptionTime, InceptionTimeConfig
-from signalkit.transforms import TransformPipeline, BandpassFilter, Normalize
-from signalkit.training import SignalTrainer, TrainingArguments
-from signalkit.evaluation import accuracy, f1_macro
+import unisignal
+from unisignal.data.biomedical import PTBXLDataset
+from unisignal.models.general import InceptionTime, InceptionTimeConfig
+from unisignal.transforms import TransformPipeline, BandpassFilter, Normalize
+from unisignal.training import SignalTrainer, TrainingArguments
+from unisignal.evaluation import accuracy, f1_macro
 
 # 1. Dataset
 transform = TransformPipeline([
@@ -612,7 +612,7 @@ trainer = SignalTrainer(
 )
 
 trainer.train()
-trainer.push_to_hub("signalkit/inception-time-ptbxl")
+trainer.push_to_hub("unisignal/inception-time-ptbxl")
 ```
 
 ## 14. Roadmap
@@ -678,7 +678,7 @@ then, the field has shifted in three ways:
 3. **Efficient sequence mixers.** State-space (Mamba-style) layers are
    competitive for long sequences, notably in speech separation.
 
-This section plans how SignalKit adopts these developments without losing its
+This section plans how UniSignal adopts these developments without losing its
 core property: one API across domains.
 
 ### 16.1 Selection policy
@@ -707,13 +707,13 @@ The new models need infrastructure that does not exist yet:
 
 | Component | Design |
 |---|---|
-| `signalkit.models.pretrained` | A registry mapping upstream checkpoints (HF repo + revision + sha256) to a SignalKit config, plus a **weight converter** (upstream state-dict keys → ours). `AutoModel.from_pretrained("chronos-2-small")` resolves through it. The model card records the license, citation and converter version. |
+| `unisignal.models.pretrained` | A registry mapping upstream checkpoints (HF repo + revision + sha256) to a UniSignal config, plus a **weight converter** (upstream state-dict keys → ours). `AutoModel.from_pretrained("chronos-2-small")` resolves through it. The model card records the license, citation and converter version. |
 | `BaseFoundationModel` mixin | `embed(signal, attention_mask) -> (B, D)` for every encoder, and `forecast(context, horizon, quantiles)` for forecasting foundation models. Probe and fine-tune helpers build on `embed`. |
 | Probabilistic forecasting | `ForecastingConfig.quantiles`, a pinball/quantile loss, and `crps`, `wql` and `msis` metrics. `SignalPipeline` returns quantile tensors for forecasters. |
 | Parameter-efficient fine-tuning | Built-in LoRA for `nn.Linear` and grouped `Conv1d`, with no hard dependency on `peft`. `freeze_backbone()` and `linear_probe()` utilities. The trainer saves only adapter weights when only adapters train. |
 | Tokenizers / patchers | Shared mean-scaling + quantization tokenizer (Chronos-style), patch embedding with variable patch size, and channel-position embeddings for EEG/ECG montages (needed for topology-agnostic models such as LUNA/REVE and lead-agnostic ECG models). |
-| `signalkit.nn.ssm` | A selective state-space (Mamba-style) block. It uses a pure-PyTorch chunked parallel scan by default and the fused CUDA kernel when `mamba-ssm` is installed. A Cython/CPU scan is a candidate under the existing `_ext` policy: it needs a PyTorch fallback and a parity test. |
-| `signalkit.benchmarks` | Reproducible harnesses: GIFT-Eval and fev-bench (forecasting), UCR/UEA (TSC), PTB-XL (ECG), EEG-FM-Bench subsets, ESC-50/AudioSet-20K, WSJ0-2mix/Libri2Mix, RadioML/Sig53. Each run writes JSON with git SHA, seeds and hardware. |
+| `unisignal.nn.ssm` | A selective state-space (Mamba-style) block. It uses a pure-PyTorch chunked parallel scan by default and the fused CUDA kernel when `mamba-ssm` is installed. A Cython/CPU scan is a candidate under the existing `_ext` policy: it needs a PyTorch fallback and a parity test. |
+| `unisignal.benchmarks` | Reproducible harnesses: GIFT-Eval and fev-bench (forecasting), UCR/UEA (TSC), PTB-XL (ECG), EEG-FM-Bench subsets, ESC-50/AudioSet-20K, WSJ0-2mix/Libri2Mix, RadioML/Sig53. Each run writes JSON with git SHA, seeds and hardware. |
 
 ### 16.3 Model plan by domain
 

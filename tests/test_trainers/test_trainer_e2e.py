@@ -9,16 +9,16 @@ import torch.nn as nn
 
 pytest.importorskip("accelerate")
 
-from signalkit.base import BaseSignalDenoiser, BaseSignalDetector, BaseSignalSeparator  # noqa: E402
-from signalkit.core.config import BaseConfig, ClassificationConfig  # noqa: E402
-from signalkit.data import (  # noqa: E402
+from unisignal.base import BaseSignalDenoiser, BaseSignalDetector, BaseSignalSeparator  # noqa: E402
+from unisignal.core.config import BaseConfig, ClassificationConfig  # noqa: E402
+from unisignal.data import (  # noqa: E402
     SyntheticSignalDataset,
     TensorSignalDataset,
     WindowedForecastingDataset,
 )
-from signalkit.evaluation import build_compute_metrics  # noqa: E402
-from signalkit.models import ResNet1D, ResNet1DConfig, TCNForecaster, TCNForecasterConfig  # noqa: E402
-from signalkit.training import (  # noqa: E402
+from unisignal.evaluation import build_compute_metrics  # noqa: E402
+from unisignal.models import ResNet1D, ResNet1DConfig, TCNForecaster, TCNForecasterConfig  # noqa: E402
+from unisignal.training import (  # noqa: E402
     EarlyStoppingCallback,
     GradientMonitorCallback,
     MetricLoggingCallback,
@@ -27,8 +27,8 @@ from signalkit.training import (  # noqa: E402
     TrainingArguments,
     get_parameter_groups,
 )
-from signalkit.training.trainer import _schedule_lambda  # noqa: E402
-from signalkit.transforms import Normalize, TransformPipeline  # noqa: E402
+from unisignal.training.trainer import _schedule_lambda  # noqa: E402
+from unisignal.transforms import Normalize, TransformPipeline  # noqa: E402
 
 
 def _args(tmp_path, **kw):
@@ -263,7 +263,7 @@ def test_detection_eval(tmp_path):
                 "targets": {"boxes": torch.tensor([[0.0, 10.0]]), "labels": torch.tensor([0])},
             }
 
-    from signalkit.evaluation import mean_average_precision_1d
+    from unisignal.evaluation import mean_average_precision_1d
 
     tr = SignalTrainer(
         Det(),
@@ -409,7 +409,7 @@ def test_raw_module_and_missing_target_errors(tmp_path):
 
 
 def test_greater_is_better_inference():
-    from signalkit.training.args import infer_greater_is_better
+    from unisignal.training.args import infer_greater_is_better
 
     for name in ["eval_loss", "mse", "eval_rmse", "smape", "hamming_loss"]:
         assert infer_greater_is_better(name) is False
@@ -444,7 +444,7 @@ def test_save_model_final(tmp_path, synth):
     tr.train()
     out = tr.save_model()
     assert (out / "config.json").exists()
-    from signalkit.models import AutoModel
+    from unisignal.models import AutoModel
 
     assert isinstance(AutoModel.from_pretrained(out), ResNet1D)
 

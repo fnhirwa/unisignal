@@ -6,10 +6,10 @@ import pytest
 import torch
 import torch.nn as nn
 
-from signalkit.base.model import BaseSignalModel
-from signalkit.core.config import BaseConfig
-from signalkit.hub import generate_model_card
-from signalkit.hub.hub_mixin import SAFE_WEIGHTS_NAME, WEIGHTS_NAME, resolve_pretrained_dir
+from unisignal.base.model import BaseSignalModel
+from unisignal.core.config import BaseConfig
+from unisignal.hub import generate_model_card
+from unisignal.hub.hub_mixin import SAFE_WEIGHTS_NAME, WEIGHTS_NAME, resolve_pretrained_dir
 
 
 @dataclass
@@ -86,7 +86,7 @@ def test_model_card_contents():
     m = _Net(_Cfg())
     card = generate_model_card(m, dataset="ptb-xl", metrics={"accuracy": 0.91})
     assert card.startswith("---")
-    assert "library_name: signalkit" in card
+    assert "library_name: unisignal" in card
     assert "| accuracy | 0.9100 |" in card
     assert "ptb-xl" in card
     assert '"hidden": 8' in card

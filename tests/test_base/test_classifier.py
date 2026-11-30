@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from signalkit.base import BaseSignalClassifier
-from signalkit.core.config import BaseConfig
+from unisignal.base import BaseSignalClassifier
+from unisignal.core.config import BaseConfig
 
 from .mocks import _TinyClassifier
 
@@ -58,7 +58,7 @@ def test_predict_restores_training_mode():
 
 
 def test_multi_label_loss_and_predict():
-    from signalkit.core.config import ClassificationConfig
+    from unisignal.core.config import ClassificationConfig
 
     class ML(BaseSignalClassifier):
         def __init__(self):
@@ -82,7 +82,7 @@ def test_multi_label_loss_and_predict():
 
 
 def test_label_smoothing_changes_loss():
-    from signalkit.core.config import ClassificationConfig
+    from unisignal.core.config import ClassificationConfig
 
     class LS(BaseSignalClassifier):
         def __init__(self, ls):

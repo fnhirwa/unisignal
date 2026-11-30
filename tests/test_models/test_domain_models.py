@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from signalkit.models import (
+from unisignal.models import (
     AST,
     ASTConfig,
     AutoModel,
@@ -15,8 +15,8 @@ from signalkit.models import (
     ECGResNet,
     ECGResNetConfig,
 )
-from signalkit.models.audio.conv_tasnet import CumulativeLayerNorm
-from signalkit.models.rf.complex_cnn import ComplexConv1d, to_complex_channels
+from unisignal.models.audio.conv_tasnet import CumulativeLayerNorm
+from unisignal.models.rf.complex_cnn import ComplexConv1d, to_complex_channels
 
 
 def small_ast(**kw):
@@ -127,7 +127,7 @@ def test_complex_cnn_config_validation():
 
 
 def test_complex_cnn_learns_modulations():
-    from signalkit.data.rf.radioml import SyntheticModulationDataset
+    from unisignal.data.rf.radioml import SyntheticModulationDataset
 
     torch.manual_seed(0)
     mods = ("BPSK", "QPSK", "OOK")

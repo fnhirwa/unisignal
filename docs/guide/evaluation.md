@@ -6,7 +6,7 @@ scikit-learn for parity:
 
 ```python
 import torch
-from signalkit.evaluation import accuracy, auroc, balanced_accuracy, f1_macro
+from unisignal.evaluation import accuracy, auroc, balanced_accuracy, f1_macro
 
 y_true = torch.tensor([0, 1, 2, 2, 1, 0])
 y_pred = torch.tensor([0, 2, 2, 2, 1, 0])
@@ -27,14 +27,14 @@ print(auroc(scores, y_true))
 
 ## With the trainer
 
-[`build_compute_metrics`][signalkit.evaluation.compute.build_compute_metrics]
+[`build_compute_metrics`][unisignal.evaluation.compute.build_compute_metrics]
 turns metric names into a `compute_metrics` function. The trainer calls it
-with an [`EvalPrediction`][signalkit.evaluation.compute.EvalPrediction].
+with an [`EvalPrediction`][unisignal.evaluation.compute.EvalPrediction].
 Metrics that need probabilities (AUROC, AP) receive `scores`; the others
 receive `predictions`.
 
 ```python
-from signalkit.evaluation import DEFAULT_METRICS, build_compute_metrics
+from unisignal.evaluation import DEFAULT_METRICS, build_compute_metrics
 
 print(DEFAULT_METRICS["classification"])
 compute = build_compute_metrics("classification", metrics=["accuracy", "f1_macro"])
@@ -43,7 +43,7 @@ compute = build_compute_metrics("classification", metrics=["accuracy", "f1_macro
 You can also write your own function:
 
 ```python
-from signalkit.evaluation import accuracy, accuracy_by_group
+from unisignal.evaluation import accuracy, accuracy_by_group
 
 def compute_metrics(p):
     out = {"accuracy": accuracy(p.predictions, p.label_ids)}

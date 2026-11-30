@@ -1,4 +1,4 @@
-# SignalKit
+# UniSignal
 
 **A unified deep learning library for signal processing**: audio,
 RF/communications, biomedical (ECG/EEG) and general time series, behind one
@@ -22,9 +22,9 @@ set of abstractions.
 </div>
 
 ```py
-import signalkit
+import unisignal
 
-pipe = signalkit.pipeline("./results/final")   # model + saved preprocessing
+pipe = unisignal.pipeline("./results/final")   # model + saved preprocessing
 pipe(ecg_record, top_k=3)
 # [{'label': 'NORM', 'score': 0.91}, {'label': 'STTC', 'score': 0.05}, ...]
 ```
@@ -36,4 +36,4 @@ pipe(ecg_record, top_k=3)
 - Follow the [quickstart](getting-started/quickstart.md) to train, evaluate and
   serve a model in under a minute.
 - Read [Concepts](guide/concepts.md) for signals, tags, registries and configs.
-- Browse the [API reference](api/signalkit.md).
+- Browse the [API reference](api/unisignal.md).

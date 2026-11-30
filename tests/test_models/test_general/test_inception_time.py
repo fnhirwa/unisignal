@@ -2,7 +2,7 @@
 
 import torch
 
-from signalkit.models import InceptionTime, InceptionTimeConfig
+from unisignal.models import InceptionTime, InceptionTimeConfig
 
 from .general_helpers import count_params, make_model_and_input
 

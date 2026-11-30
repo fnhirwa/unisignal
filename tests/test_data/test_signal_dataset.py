@@ -1,9 +1,9 @@
-"""Tests for signalkit.data."""
+"""Tests for unisignal.data."""
 
 import torch
 from torch.utils.data import DataLoader
 
-from signalkit.data.signal_dataset import BaseSignalDataset, SignalCollator
+from unisignal.data.signal_dataset import BaseSignalDataset, SignalCollator
 
 
 class DummyDataset(BaseSignalDataset):

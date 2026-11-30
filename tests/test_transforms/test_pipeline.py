@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from signalkit.core.signal import SignalData, SignalMetadata
-from signalkit.transforms import (
+from unisignal.core.signal import SignalData, SignalMetadata
+from unisignal.transforms import (
     AddGaussianNoise,
     BandpassFilter,
     Compose,

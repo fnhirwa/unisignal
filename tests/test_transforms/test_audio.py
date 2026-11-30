@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from signalkit.core.signal import SignalData, SignalMetadata
-from signalkit.transforms import (
+from unisignal.core.signal import SignalData, SignalMetadata
+from unisignal.transforms import (
     MFCC,
     AmplitudeToDB,
     FrequencyMask,
@@ -13,7 +13,7 @@ from signalkit.transforms import (
     SpeedPerturb,
     TimeStretch,
 )
-from signalkit.transforms import functional as SF
+from unisignal.transforms import functional as SF
 
 from .helpers import requires_cuda, sine
 

@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 import torch
 
-from signalkit.data.audio import ESC50Dataset, SpeechCommandsDataset
-from signalkit.data.biomed import PTBXLDataset
-from signalkit.data.io import save_audio, write_wfdb
-from signalkit.data.rf import RadioML2016Dataset, SyntheticModulationDataset, rrc_taps
-from signalkit.data.timeseries import UCRDataset, load_ts_file
+from unisignal.data.audio import ESC50Dataset, SpeechCommandsDataset
+from unisignal.data.biomed import PTBXLDataset
+from unisignal.data.io import save_audio, write_wfdb
+from unisignal.data.rf import RadioML2016Dataset, SyntheticModulationDataset, rrc_taps
+from unisignal.data.timeseries import UCRDataset, load_ts_file
 
 # --------------------------------------------------------------- UCR / UEA
 

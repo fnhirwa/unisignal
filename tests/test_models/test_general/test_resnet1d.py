@@ -2,7 +2,7 @@
 
 import torch
 
-from signalkit.models import ResNet1D, ResNet1DConfig
+from unisignal.models import ResNet1D, ResNet1DConfig
 
 from .general_helpers import count_params, make_model_and_input
 

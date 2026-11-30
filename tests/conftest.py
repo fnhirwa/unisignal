@@ -1,9 +1,9 @@
-"""Shared fixtures for SignalKit test suite."""
+"""Shared fixtures for UniSignal test suite."""
 
 import pytest
 import torch
 
-from signalkit.models import (
+from unisignal.models import (
     TCN,
     InceptionTime,
     InceptionTimeConfig,

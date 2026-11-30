@@ -1,7 +1,7 @@
 # Models
 
 ```python
-from signalkit.models import list_models
+from unisignal.models import list_models
 
 print(list_models())
 ```
@@ -43,7 +43,7 @@ print(list_models())
 
 ```python
 import torch
-from signalkit.models import create
+from unisignal.models import create
 
 model = create("ecg_resnet", num_classes=5, filters=[32, 32, 64, 64], stem_filters=16)
 x = torch.randn(4, 12, 1000)
@@ -58,13 +58,13 @@ preds = model.predict(x)           # multi-hot, threshold 0.5
 
 Models tagged `variable_length=True` accept any length. Models whose
 `_forward_features` takes an `attention_mask` also ignore padded positions
-when pooling. [`SignalCollator`][signalkit.data.collators.SignalCollator]
+when pooling. [`SignalCollator`][unisignal.data.collators.SignalCollator]
 produces that mask, and the trainer and inference pipeline pass it through
 automatically.
 
 ```python
 import torch
-from signalkit.models import create
+from unisignal.models import create
 
 model = create("resnet1d", in_channels=1, num_classes=3, base_filters=8).eval()
 batch = torch.zeros(2, 1, 300)
@@ -81,7 +81,7 @@ biases on the training data, then fits a ridge classifier in closed form:
 
 ```python
 import torch
-from signalkit.models import MiniRocketClassifier, MiniRocketConfig
+from unisignal.models import MiniRocketClassifier, MiniRocketConfig
 
 x, y = torch.randn(64, 1, 200), torch.randint(0, 2, (64,))
 model = MiniRocketClassifier(MiniRocketConfig(in_channels=1, num_classes=2, seq_length=200, num_features=2000))

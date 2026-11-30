@@ -5,15 +5,15 @@ import math
 import pytest
 import torch
 
-from signalkit.core.signal import SignalData, SignalMetadata
-from signalkit.transforms import (
+from unisignal.core.signal import SignalData, SignalMetadata
+from unisignal.transforms import (
     AWGN,
     AddChannelImpairment,
     ComplexToReal,
     IQNormalize,
     RealToComplex,
 )
-from signalkit.transforms.rf import as_complex, as_interleaved
+from unisignal.transforms.rf import as_complex, as_interleaved
 
 
 def _tone(n=1024, channels=1, batch=None, f=0.05):

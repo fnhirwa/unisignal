@@ -1,14 +1,14 @@
 # Training
 
-[`SignalTrainer`][signalkit.training.trainer.SignalTrainer] trains any
-SignalKit model. It reads the task from the model's tags and wires up the
+[`SignalTrainer`][unisignal.training.trainer.SignalTrainer] trains any
+UniSignal model. It reads the task from the model's tags and wires up the
 right batch keys, collator, loss and metrics.
 
 ```python
-from signalkit.data import SyntheticSignalDataset
-from signalkit.evaluation import build_compute_metrics
-from signalkit.models import create
-from signalkit.training import EarlyStoppingCallback, SignalTrainer, TrainingArguments
+from unisignal.data import SyntheticSignalDataset
+from unisignal.evaluation import build_compute_metrics
+from unisignal.models import create
+from unisignal.training import EarlyStoppingCallback, SignalTrainer, TrainingArguments
 
 train_ds = SyntheticSignalDataset(num_samples=128, num_classes=3, length=128)
 eval_ds = SyntheticSignalDataset(num_samples=48, num_classes=3, length=128, seed=1)
@@ -66,7 +66,7 @@ trainer.train(resume_from_checkpoint=True)
 
 ## Callbacks
 
-Subclass [`TrainerCallback`][signalkit.training.callbacks.TrainerCallback]
+Subclass [`TrainerCallback`][unisignal.training.callbacks.TrainerCallback]
 and override any hook: `on_train_begin`, `on_epoch_begin`, `on_step_end`,
 `on_before_optimizer_step`, `on_evaluate`, `on_save`, `on_train_end`, and
 others. Hooks receive `args` and `state`, the shared `control` object, and
@@ -74,7 +74,7 @@ event-specific keyword arguments. Setting `control.should_training_stop`
 ends training.
 
 ```python
-from signalkit.training import TrainerCallback
+from unisignal.training import TrainerCallback
 
 class StopAtLoss(TrainerCallback):
     def __init__(self, threshold):
@@ -96,10 +96,10 @@ contract (`past`/`future`, `mixture`/`sources`, `noisy`/`clean`):
 
 ```python
 import torch
-from signalkit.data import WindowedForecastingDataset
-from signalkit.evaluation import build_compute_metrics
-from signalkit.models import create
-from signalkit.training import SignalTrainer, TrainingArguments
+from unisignal.data import WindowedForecastingDataset
+from unisignal.evaluation import build_compute_metrics
+from unisignal.models import create
+from unisignal.training import SignalTrainer, TrainingArguments
 
 series = torch.sin(torch.linspace(0, 60, 2000)).repeat(2, 1)
 ds = WindowedForecastingDataset(series, context_length=96, prediction_length=24, stride=8)

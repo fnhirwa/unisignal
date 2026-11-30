@@ -1,4 +1,4 @@
-"""Tests for signalkit.training.
+"""Tests for unisignal.training.
 
 Tests cover:
     - TrainingArguments defaults and validation
@@ -12,9 +12,9 @@ from typing import Any, Optional
 import pytest
 import torch
 
-from signalkit.core.imports import is_module_available
-from signalkit.training.args import TrainingArguments
-from signalkit.training.callbacks import (
+from unisignal.core.imports import is_module_available
+from unisignal.training.args import TrainingArguments
+from unisignal.training.callbacks import (
     EarlyStoppingCallback,
     TrainerCallback,
     TrainerState,
@@ -185,7 +185,7 @@ def test_custom_callback_receives_events():
 @pytest.fixture
 def dummy_train_data():
     """Create a simple in-memory dataset."""
-    from signalkit.data.signal_dataset import BaseSignalDataset
+    from unisignal.data.signal_dataset import BaseSignalDataset
 
     class InMemoryDataset(BaseSignalDataset):
         def __init__(self, n=32):
@@ -208,7 +208,7 @@ def dummy_train_data():
 
 @pytest.fixture
 def simple_model():
-    from signalkit.models import ResNet1D, ResNet1DConfig
+    from unisignal.models import ResNet1D, ResNet1DConfig
 
     config = ResNet1DConfig(in_channels=1, num_classes=3, base_filters=16, num_blocks=1)
     return ResNet1D(config)
@@ -230,10 +230,10 @@ def requires_dependency(module_name: str, reason: Optional[str] = None) -> Any:
 # Trainer Integration Tests
 @requires_dependency("accelerate", reason="accelerate is required for integration tests")
 def test_integration_train_one_epoch(simple_model, dummy_train_data):
-    from signalkit.training import SignalTrainer, TrainingArguments
+    from unisignal.training import SignalTrainer, TrainingArguments
 
     args = TrainingArguments(
-        output_dir="/tmp/signalkit_test",
+        output_dir="/tmp/unisignal_test",
         num_epochs=1,
         per_device_train_batch_size=8,
         logging_steps=1,
@@ -256,11 +256,11 @@ def test_integration_train_one_epoch(simple_model, dummy_train_data):
 
 @requires_dependency("accelerate", reason="accelerate is required for integration tests")
 def test_integration_train_with_eval(simple_model, dummy_train_data):
-    from signalkit.evaluation import accuracy
-    from signalkit.training import SignalTrainer, TrainingArguments
+    from unisignal.evaluation import accuracy
+    from unisignal.training import SignalTrainer, TrainingArguments
 
     args = TrainingArguments(
-        output_dir="/tmp/signalkit_test_eval",
+        output_dir="/tmp/unisignal_test_eval",
         num_epochs=2,
         per_device_train_batch_size=8,
         eval_strategy="epoch",
@@ -286,7 +286,7 @@ def test_integration_train_with_eval(simple_model, dummy_train_data):
 
 @requires_dependency("accelerate", reason="accelerate is required for integration tests")
 def test_integration_train_with_callbacks(simple_model, dummy_train_data):
-    from signalkit.training import SignalTrainer, TrainingArguments
+    from unisignal.training import SignalTrainer, TrainingArguments
 
     step_losses = []
 
@@ -296,7 +296,7 @@ def test_integration_train_with_callbacks(simple_model, dummy_train_data):
                 step_losses.append(loss)
 
     args = TrainingArguments(
-        output_dir="/tmp/signalkit_test_cb",
+        output_dir="/tmp/unisignal_test_cb",
         num_epochs=1,
         per_device_train_batch_size=8,
         eval_strategy="no",

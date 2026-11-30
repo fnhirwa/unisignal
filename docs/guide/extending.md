@@ -1,4 +1,4 @@
-# Extending SignalKit
+# Extending UniSignal
 
 ## Custom models
 
@@ -14,10 +14,10 @@ from typing import Optional
 import torch
 import torch.nn as nn
 
-from signalkit.base.classification import BaseSignalClassifier
-from signalkit.core.config import ClassificationConfig
-from signalkit.core.registry import register_model
-from signalkit.nn.layers import masked_mean
+from unisignal.base.classification import BaseSignalClassifier
+from unisignal.core.config import ClassificationConfig
+from unisignal.core.registry import register_model
+from unisignal.nn.layers import masked_mean
 
 
 @dataclass
@@ -48,7 +48,7 @@ class TinyCNN(BaseSignalClassifier):
         return self.head(masked_mean(torch.relu(self.conv(signal)), attention_mask))
 
 
-from signalkit.models import AutoModel, create
+from unisignal.models import AutoModel, create
 
 model = create("tiny_cnn", num_classes=3)
 model.save_pretrained("./tiny")
@@ -56,7 +56,7 @@ print(type(AutoModel.from_pretrained("./tiny")).__name__)   # TinyCNN
 ```
 
 The model now works with the trainer, `AutoModel` and the inference
-pipeline. Building blocks in `signalkit.nn` (SDPA attention, transformer
+pipeline. Building blocks in `unisignal.nn` (SDPA attention, transformer
 encoder, RevIN, causal conv, squeeze-excitation, masked pooling) help keep
 custom models short.
 
@@ -68,8 +68,8 @@ it so pipelines can be restored from `preprocessor.json`:
 
 ```python
 import torch
-from signalkit.core.registry import register_transform
-from signalkit.transforms import Transform, TransformPipeline
+from unisignal.core.registry import register_transform
+from unisignal.transforms import Transform, TransformPipeline
 
 
 @register_transform("clip_amplitude")
@@ -87,7 +87,7 @@ print(TransformPipeline.load("./clip")(torch.tensor([2.0, -0.1])))   # tensor([ 
 ```
 
 Set `_tags = {"complex_aware": True}` if `apply` handles interleaved IQ
-itself. Otherwise SignalKit moves the IQ axis out of the way for you.
+itself. Otherwise UniSignal moves the IQ axis out of the way for you.
 Subclass `RandomTransform` for stochastic augmentations that take a
 probability `p`.
 

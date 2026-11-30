@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from signalkit.evaluation import (
+from unisignal.evaluation import (
     EvalPrediction,
     accuracy,
     accuracy_by_group,

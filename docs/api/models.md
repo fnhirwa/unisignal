@@ -1,37 +1,37 @@
-# signalkit.models
+# unisignal.models
 
-::: signalkit.models.auto
+::: unisignal.models.auto
 
 ## General
 
-::: signalkit.models.general.inception_time
+::: unisignal.models.general.inception_time
 
-::: signalkit.models.general.resnet1d
+::: unisignal.models.general.resnet1d
 
-::: signalkit.models.general.patch_tst
+::: unisignal.models.general.patch_tst
 
-::: signalkit.models.general.tcn
+::: unisignal.models.general.tcn
 
-::: signalkit.models.general.modern_tcn
+::: unisignal.models.general.modern_tcn
 
-::: signalkit.models.general.rocket
+::: unisignal.models.general.rocket
 
 ## Audio
 
-::: signalkit.models.audio.ast
+::: unisignal.models.audio.ast
 
-::: signalkit.models.audio.ecapa_tdnn
+::: unisignal.models.audio.ecapa_tdnn
 
-::: signalkit.models.audio.conv_tasnet
+::: unisignal.models.audio.conv_tasnet
 
 ## RF
 
-::: signalkit.models.rf.complex_cnn
+::: unisignal.models.rf.complex_cnn
 
 ## Biomedical
 
-::: signalkit.models.biomed.ecg_resnet
+::: unisignal.models.biomed.ecg_resnet
 
-::: signalkit.models.biomed.eeg_conformer
+::: unisignal.models.biomed.eeg_conformer
 
-::: signalkit.models.biomed.medformer
+::: unisignal.models.biomed.medformer

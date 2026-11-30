@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 import torch
 
-from signalkit._ext import HAS_MINIROCKET_EXT
-from signalkit.data import SyntheticSignalDataset
-from signalkit.models.general.rocket import (
+from unisignal._ext import HAS_MINIROCKET_EXT
+from unisignal.data import SyntheticSignalDataset
+from unisignal.models.general.rocket import (
     KERNEL_INDICES,
     MiniRocketClassifier,
     MiniRocketConfig,

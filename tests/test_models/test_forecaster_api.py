@@ -5,7 +5,7 @@ import warnings
 import pytest
 import torch
 
-from signalkit.models import (
+from unisignal.models import (
     AutoModel,
     PatchTSTForecaster,
     PatchTSTForecasterConfig,

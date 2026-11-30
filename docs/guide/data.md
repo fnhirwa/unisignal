@@ -3,7 +3,7 @@
 ## Datasets
 
 Every dataset subclasses
-[`BaseSignalDataset`][signalkit.data.signal_dataset.BaseSignalDataset].
+[`BaseSignalDataset`][unisignal.data.signal_dataset.BaseSignalDataset].
 Items are dicts with `signal` and a target key (`labels` for classification).
 Pass `return_signal_data=True` to get `SignalData` with metadata instead of a
 bare tensor.
@@ -21,8 +21,8 @@ bare tensor.
 | `TensorSignalDataset` | any | wrap in-memory tensors |
 
 ```py
-from signalkit.data import PTBXLDataset
-from signalkit.transforms import TransformPipeline
+from unisignal.data import PTBXLDataset
+from unisignal.transforms import TransformPipeline
 
 pipeline = TransformPipeline.default_for("biomedical")      # bandpass 0.5–40 Hz + z-score
 train = PTBXLDataset("./data", split="train", download=True, transform=pipeline)
@@ -38,7 +38,7 @@ allows numpy arrays.
 
 ```python
 import torch
-from signalkit.data import TensorSignalDataset
+from unisignal.data import TensorSignalDataset
 
 x, y = torch.randn(100, 3, 256), torch.randint(0, 4, (100,))
 ds = TensorSignalDataset(x, y)
@@ -49,7 +49,7 @@ print(ds[0]["signal"].shape, ds[0]["labels"])
 
 ```python
 import torch
-from signalkit.data import WindowedForecastingDataset
+from unisignal.data import WindowedForecastingDataset
 
 series = torch.randn(2, 1000)    # (variables, time)
 ds = WindowedForecastingDataset(series, context_length=96, prediction_length=24, stride=24)
@@ -59,14 +59,14 @@ print(item["past"].shape, item["future"].shape)   # (2, 96) (2, 24)
 
 ## Collation and variable lengths
 
-[`SignalCollator`][signalkit.data.collators.SignalCollator] pads each batch
+[`SignalCollator`][unisignal.data.collators.SignalCollator] pads each batch
 to its longest signal, or to a fixed `max_length`, optionally rounded up
 with `pad_to_multiple_of`. It returns an `attention_mask` in which `True`
 marks real samples:
 
 ```python
 import torch
-from signalkit.data import SignalCollator
+from unisignal.data import SignalCollator
 
 collate = SignalCollator()
 batch = collate([
@@ -84,7 +84,7 @@ sensible settings for each task. The trainer uses it unless you pass
 ## File I/O
 
 ```py
-from signalkit.data.io import load_audio, read_wfdb, save_audio, write_wfdb
+from unisignal.data.io import load_audio, read_wfdb, save_audio, write_wfdb
 
 wave, sr = load_audio("clip.flac")             # (channels, time) float32, needs soundfile for non-WAV
 signal, header = read_wfdb("records/00001_lr") # WFDB formats 16, 80 and 212

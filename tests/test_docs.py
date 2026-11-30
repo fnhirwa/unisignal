@@ -55,7 +55,7 @@ def test_notebook_runs(notebook, tmp_path, monkeypatch):
 
     nb = json.loads(notebook.read_text(encoding="utf-8"))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("SIGNALKIT_FAST", "1")  # notebooks shrink their workloads
+    monkeypatch.setenv("UNISIGNAL_FAST", "1")  # notebooks shrink their workloads
     namespace: dict = {"__name__": f"nb_{notebook.stem}"}
     for i, cell in enumerate(nb["cells"]):
         if cell["cell_type"] != "code":
