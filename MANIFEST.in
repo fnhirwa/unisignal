@@ -1,0 +1,10 @@
+# sdist contents beyond the package itself (pyproject.toml lists package data).
+include LICENSE README.md CHANGELOG.md
+recursive-include tests *.py
+recursive-include signalkit/_ext *.pyx
+prune docs
+prune examples
+prune benchmarks
+prune scripts
+prune .github
+global-exclude *.so *.pyd *.c __pycache__ *.py[co]
