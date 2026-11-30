@@ -22,6 +22,10 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
 ]
 keywords = ["signal processing", "deep learning", "time series", "audio", "ecg", "rf"]
 
@@ -31,6 +35,13 @@ dependencies = [
     "scipy>=1.10",
     "safetensors>=0.4",
 ]
+
+[project.urls]
+Homepage = "https://github.com/fnhirwa/signalkit"
+Documentation = "https://fnhirwa.github.io/signalkit/"
+Source = "https://github.com/fnhirwa/signalkit"
+Issues = "https://github.com/fnhirwa/signalkit/issues"
+Changelog = "https://github.com/fnhirwa/signalkit/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 train = [
@@ -78,7 +89,7 @@ target-version = "py310"
 select = ["E", "F", "I", "W"]
 
 [tool.setuptools.package-data]
-signalkit = ["_ext/*.pyx"]
+signalkit = ["_ext/*.pyx", "py.typed"]
 
 [tool.setuptools.exclude-package-data]
 signalkit = ["_ext/*.c"]
