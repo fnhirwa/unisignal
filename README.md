@@ -64,15 +64,15 @@ signal = eval_ds[0]["signal"]               # (channels, time) tensor, array or 
 pipe(signal, top_k=3)                       # -> [{"label": ..., "score": ...}, ...]
 ```
 
-[`examples/train_classifier.py`](https://github.com/fnhirwa/signalkit/blob/main/examples/train_classifier.py) runs this whole
+[`examples/train_classifier.py`](https://github.com/fnhirwa/unisignal/blob/main/examples/train_classifier.py) runs this whole
 flow in about a minute on CPU.
 
 ## Documentation and examples
 
 The full documentation, including the user guide, API reference and rendered
-notebooks, is at **https://fnhirwa.github.io/signalkit/**.
+notebooks, is at **https://fnhirwa.github.io/unisignal/**.
 
-[`examples/notebooks/`](https://github.com/fnhirwa/signalkit/tree/main/examples/notebooks) has end-to-end notebooks:
+[`examples/notebooks/`](https://github.com/fnhirwa/unisignal/tree/main/examples/notebooks) has end-to-end notebooks:
 quickstart classification, RF modulation recognition, ECG preprocessing with
 multi-label classification, forecasting with ModernTCN and PatchTST,
 Conv-TasNet source separation, and MiniRocket.
@@ -173,7 +173,7 @@ mkdocs serve                           # docs preview
 ruff check unisignal tests && ruff format --check unisignal tests
 ```
 
-CI ([.github/workflows/ci.yml](https://github.com/fnhirwa/signalkit/blob/main/.github/workflows/ci.yml)) runs:
+CI ([.github/workflows/ci.yml](https://github.com/fnhirwa/unisignal/blob/main/.github/workflows/ci.yml)) runs:
 
 * lint
 * tests on Python 3.10–3.12 (Linux), plus macOS and Windows
@@ -182,7 +182,7 @@ CI ([.github/workflows/ci.yml](https://github.com/fnhirwa/signalkit/blob/main/.g
 
 Wheels are built with cibuildwheel on tags. The docs are deployed to GitHub Pages from `main`.
 
-See [DESIGN.md](https://github.com/fnhirwa/signalkit/blob/main/DESIGN.md) for the architecture and roadmap.
+See [DESIGN.md](https://github.com/fnhirwa/unisignal/blob/main/DESIGN.md) for the architecture and roadmap.
 
 ## License
 

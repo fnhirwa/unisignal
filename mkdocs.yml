@@ -1,8 +1,8 @@
 site_name: UniSignal
 site_description: A unified deep learning library for signal processing.
-site_url: https://fnhirwa.github.io/signalkit/
-repo_url: https://github.com/fnhirwa/signalkit
-repo_name: fnhirwa/signalkit
+site_url: https://fnhirwa.github.io/unisignal/
+repo_url: https://github.com/fnhirwa/unisignal
+repo_name: fnhirwa/unisignal
 edit_uri: edit/main/docs/
 copyright: Apache 2.0
 strict: true

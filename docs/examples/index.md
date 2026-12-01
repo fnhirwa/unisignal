@@ -1,7 +1,7 @@
 # Example notebooks
 
 Each notebook runs end to end on a laptop and can be
-[downloaded from the repository](https://github.com/fnhirwa/signalkit/tree/main/examples/notebooks).
+[downloaded from the repository](https://github.com/fnhirwa/unisignal/tree/main/examples/notebooks).
 The test suite runs every notebook at reduced size (`UNISIGNAL_FAST=1`), so
 the code stays in sync with the library.
 

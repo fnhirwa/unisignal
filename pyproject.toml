@@ -37,11 +37,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/fnhirwa/signalkit"
-Documentation = "https://fnhirwa.github.io/signalkit/"
-Source = "https://github.com/fnhirwa/signalkit"
-Issues = "https://github.com/fnhirwa/signalkit/issues"
-Changelog = "https://github.com/fnhirwa/signalkit/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/fnhirwa/unisignal"
+Documentation = "https://fnhirwa.github.io/unisignal/"
+Source = "https://github.com/fnhirwa/unisignal"
+Issues = "https://github.com/fnhirwa/unisignal/issues"
+Changelog = "https://github.com/fnhirwa/unisignal/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 train = [

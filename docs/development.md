@@ -1,7 +1,7 @@
 # Development
 
 ```bash
-git clone https://github.com/fnhirwa/signalkit && cd unisignal
+git clone https://github.com/fnhirwa/unisignal && cd unisignal
 pip install -e ".[dev,docs]"
 python setup.py build_ext --inplace     # optional Cython kernels
 pre-commit install
