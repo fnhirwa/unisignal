@@ -17,6 +17,7 @@ from unisignal.nn.layers import (
     resize_mask,
     sinusoidal_positions,
 )
+from unisignal.nn.losses import pinball, quantile_loss
 from unisignal.nn.recurrent import (
     MIXERS,
     MLSTM,
