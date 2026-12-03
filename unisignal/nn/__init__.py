@@ -17,3 +17,21 @@ from unisignal.nn.layers import (
     resize_mask,
     sinusoidal_positions,
 )
+from unisignal.nn.recurrent import (
+    MIXERS,
+    MLSTM,
+    RGLRU,
+    SLSTM,
+    Mamba2,
+    MinGRU,
+    MultiHeadNorm,
+    RecurrentBlock,
+    RecurrentMixer,
+    RecurrentStack,
+    RMSNorm,
+    ShortConv,
+    SwiGLU,
+    detach_state,
+    make_mixer,
+)
+from unisignal.nn.scan import chunked_gla, gla_step, linear_scan
