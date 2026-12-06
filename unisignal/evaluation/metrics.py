@@ -16,6 +16,7 @@ from typing import Optional
 import torch
 
 from unisignal.core.registry import register_metric
+from unisignal.nn.losses import pinball
 
 EPS = 1e-12
 
@@ -285,6 +286,45 @@ def mase(
     naive = (insample[..., seasonality:] - insample[..., :-seasonality]).abs().mean(-1)
     err = (predictions - references).abs().mean(-1)
     return (err / naive.clamp_min(EPS)).mean().item()
+
+
+# ---------------------------------------------------------------------------
+# Probabilistic forecasting (quantile predictions with shape (..., Q))
+# ---------------------------------------------------------------------------
+
+
+@register_metric(name="wql", domains=["all"], tasks=["forecasting"],
+                 needs_scores=True, needs_quantile_levels=True)  # fmt: skip
+def weighted_quantile_loss(
+    quantile_preds: torch.Tensor, references: torch.Tensor, quantile_levels
+) -> float:
+    """Weighted quantile loss (GluonTS ``mean_wQuantileLoss``, used by Chronos/TiRex).
+
+    ``mean_q [ 2 sum |pinball_q| / sum |y| ]``: scale-free, 0 is perfect.
+    """
+    pin = pinball(quantile_preds.float(), references.float(), quantile_levels)
+    per_q = 2 * pin.reshape(-1, pin.shape[-1]).sum(0) / references.abs().sum().clamp_min(EPS)
+    return per_q.mean().item()
+
+
+@register_metric(name="crps", domains=["all"], tasks=["forecasting"],
+                 needs_scores=True, needs_quantile_levels=True)  # fmt: skip
+def crps_quantile(quantile_preds: torch.Tensor, references: torch.Tensor, quantile_levels) -> float:
+    """CRPS approximated from quantiles: ``mean_q 2 pinball_q`` (in data units)."""
+    return (2 * pinball(quantile_preds.float(), references.float(), quantile_levels)).mean().item()
+
+
+@register_metric(name="coverage", domains=["all"], tasks=["forecasting"],
+                 needs_scores=True, needs_quantile_levels=True)  # fmt: skip
+def interval_coverage(
+    quantile_preds: torch.Tensor, references: torch.Tensor, quantile_levels
+) -> float:
+    """Fraction of targets inside ``[lowest, highest]`` predicted quantile.
+
+    Compare with the nominal ``max(levels) - min(levels)`` (0.8 for 0.1..0.9).
+    """
+    lo, hi = quantile_preds[..., 0], quantile_preds[..., -1]
+    return ((references >= lo) & (references <= hi)).float().mean().item()
 
 
 # ---------------------------------------------------------------------------

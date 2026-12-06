@@ -12,7 +12,7 @@ from unisignal.core.registry import METRIC_REGISTRY
 DEFAULT_METRICS: dict[str, list[str]] = {
     "classification": ["accuracy", "f1_macro", "balanced_accuracy", "auroc"],
     "multi_label": ["auroc", "average_precision", "multilabel_f1", "hamming_loss"],
-    "forecasting": ["mse", "mae", "rmse"],
+    "forecasting": ["mse", "mae", "rmse", "wql", "crps", "coverage"],
     "denoising": ["snr", "si_snr", "mae"],
     "separation": ["si_snr"],
 }
@@ -26,9 +26,11 @@ class EvalPrediction:
         predictions: class indices / multi-hot preds (classification) or the
             model's regression output (forecasting, denoising, separation).
         label_ids: references (labels, futures, clean signals, sources).
-        scores: class probabilities for classification (None otherwise).
+        scores: class probabilities for classification, quantile forecasts
+            ``(..., H, Q)`` for probabilistic forecasters (None otherwise).
         extras: any extra per-sample fields gathered during evaluation
-            (e.g. ``"snr"`` for RF datasets, ``"mixture"`` for separation).
+            (e.g. ``"snr"`` for RF datasets, ``"mixture"`` for separation) and
+            ``"quantile_levels"`` for probabilistic forecasters.
     """
 
     predictions: torch.Tensor
@@ -44,8 +46,9 @@ def build_compute_metrics(
     """Return a ``compute_metrics(EvalPrediction) -> dict`` for registered metrics.
 
     Metrics registered with ``needs_scores=True`` receive ``scores``; the rest
-    receive ``predictions``. ``task`` may be "multi_label" to pick multi-label
-    defaults.
+    receive ``predictions``; those tagged ``needs_quantile_levels`` also get
+    ``extras["quantile_levels"]`` and are skipped without it. ``task`` may be
+    "multi_label" to pick multi-label defaults.
     """
     names = list(metrics) if metrics is not None else DEFAULT_METRICS.get(task, [])
     entries = [(n, METRIC_REGISTRY.get_entry(n)) for n in names]
@@ -55,10 +58,15 @@ def build_compute_metrics(
         for name, entry in entries:
             needs_scores = entry.tags.get("needs_scores", False)
             arg = p.scores if needs_scores else p.predictions
+            kwargs = {}
+            if entry.tags.get("needs_quantile_levels", False):
+                kwargs["quantile_levels"] = p.extras.get("quantile_levels")
+                if kwargs["quantile_levels"] is None:
+                    continue
             if arg is None:
                 continue
             try:
-                out[name] = float(entry.cls(arg, p.label_ids))
+                out[name] = float(entry.cls(arg, p.label_ids, **kwargs))
             except (ValueError, RuntimeError, IndexError):
                 # Undefined for this batch (e.g. AUROC with one class present).
                 out[name] = float("nan")

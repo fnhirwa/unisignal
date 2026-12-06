@@ -563,6 +563,9 @@ class SignalTrainer:
                 preds.append(acc.gather_for_metrics(pred).cpu())
             else:
                 preds.append(acc.gather_for_metrics(out.float().contiguous()).cpu())
+                quantiles = outputs.get("quantiles") if isinstance(outputs, dict) else None
+                if quantiles is not None:
+                    scores.append(acc.gather_for_metrics(quantiles.float().contiguous()).cpu())
             if has_t:
                 refs.append(acc.gather_for_metrics(batch[self.target_key]).cpu())
             for k, v in batch.items():
@@ -580,11 +583,15 @@ class SignalTrainer:
             if self.task != "detection"
             else (lambda xs: xs)
         )
+        extras: dict[str, Any] = {k: torch.cat(v) for k, v in extras_acc.items()}
+        levels = getattr(getattr(self._unwrapped(), "config", None), "quantiles", None)
+        if scores and self.task == "forecasting" and levels is not None:
+            extras["quantile_levels"] = torch.tensor(list(levels), dtype=torch.float32)
         return EvalPrediction(
             predictions=cat(preds),
             label_ids=cat(refs) if has_targets else None,
             scores=torch.cat(scores) if scores else None,
-            extras={k: torch.cat(v) for k, v in extras_acc.items()},
+            extras=extras,
         ), loss
 
     def evaluate(self, eval_loader=None) -> dict[str, float]:

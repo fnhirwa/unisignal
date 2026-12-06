@@ -12,7 +12,9 @@ STRATEGIES = ("epoch", "steps", "no")
 PRECISIONS = (None, "no", "fp16", "bf16")
 REPORTERS = ("tensorboard", "wandb", "none", "all")
 # Substrings of metric names where lower values are better.
-LOWER_IS_BETTER = ("loss", "mse", "mae", "rmse", "mape", "mase", "hamming", "error", "wer", "cer")
+LOWER_IS_BETTER = (
+    "loss", "mse", "mae", "rmse", "mape", "mase", "hamming", "error", "wer", "cer", "wql", "crps",
+)  # fmt: skip
 
 
 def infer_greater_is_better(metric: str) -> bool:
