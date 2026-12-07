@@ -6,6 +6,7 @@
   fine-tuning of pretrained models.
 * `PretrainedSpec`, `register_pretrained`, `load_pretrained` - named
   checkpoints with license gating and checksum verification.
+* `SyntheticForecastingDataset` and generators - license-free pretraining data.
 
 The pretrainable model itself is
 `unisignal.models.PatchRecurrentForecaster` (TiRex-style xLSTM forecaster).
@@ -35,24 +36,38 @@ from unisignal.foundation.pretrained import (
     load_pretrained,
     register_pretrained,
 )
+from unisignal.foundation.synthetic import (
+    GENERATORS,
+    SyntheticForecastingDataset,
+    kernel_synth,
+    oscillatory_series,
+    structural_series,
+    tsmixup,
+)
 
 __all__ = [
     "ForecastOutput",
     "FoundationForecasterMixin",
+    "GENERATORS",
     "LicenseNotAcceptedError",
     "LoRALinear",
     "PretrainedSpec",
+    "SyntheticForecastingDataset",
     "accept_license",
     "apply_lora",
     "count_parameters",
     "freeze_backbone",
     "get_spec",
     "interpolate_quantiles",
+    "kernel_synth",
     "list_pretrained",
     "load_lora_state_dict",
     "load_pretrained",
     "lora_state_dict",
     "merge_lora",
+    "oscillatory_series",
     "pack_series",
     "register_pretrained",
+    "structural_series",
+    "tsmixup",
 ]
