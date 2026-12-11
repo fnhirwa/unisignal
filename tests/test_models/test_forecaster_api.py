@@ -17,6 +17,7 @@ SMALL = {
     "patch_tst_forecaster": dict(patch_length=8, stride=8, d_model=16, n_heads=2, n_layers=1),
     "tcn_forecaster": dict(hidden_channels=[8, 8]),
     "modern_tcn_forecaster": dict(d_model=8, kernel_size=9),
+    "patch_recurrent_forecaster": dict(patch_size=8, d_model=16, n_layers=1),
 }
 
 

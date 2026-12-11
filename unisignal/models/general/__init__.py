@@ -10,6 +10,10 @@ from unisignal.models.general.modern_tcn import (
     ModernTCNForecaster,
     ModernTCNForecasterConfig,
 )
+from unisignal.models.general.patch_recurrent import (
+    PatchRecurrentForecaster,
+    PatchRecurrentForecasterConfig,
+)
 from unisignal.models.general.patch_tst import (
     PatchTST,
     PatchTSTConfig,
