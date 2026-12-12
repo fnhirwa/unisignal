@@ -219,3 +219,7 @@ __marimo__/
 
 # Cython generated sources
 unisignal/_ext/*.c
+
+# Training outputs
+checkpoints/
+results/
