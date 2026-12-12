@@ -70,6 +70,16 @@ def test_gradients_reach_every_parameter(kind):
 
 
 @pytest.mark.parametrize("kind", KINDS)
+def test_empty_chunk_keeps_state(kind):
+    m = build(kind)
+    x = torch.randn(2, 5, 16, dtype=torch.float64)
+    _, s = m(x)
+    y, s2 = m(x[:, :0], s)
+    assert y.shape == (2, 0, 16)
+    assert all(torch.equal(s[k], s2[k]) for k in s)
+
+
+@pytest.mark.parametrize("kind", KINDS)
 def test_causal(kind):
     m = build(kind)
     x = torch.randn(1, 10, 16, dtype=torch.float64)

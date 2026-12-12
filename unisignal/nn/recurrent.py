@@ -25,6 +25,7 @@ Mixers (``make_mixer`` names):
 
 from __future__ import annotations
 
+import functools
 import math
 from typing import Optional, Sequence, Union
 
@@ -106,10 +107,28 @@ class ShortConv(nn.Module):
         return y, full[..., full.shape[-1] - (self.kernel_size - 1) :]
 
 
+def _allow_empty(forward):
+    """Zero-length chunks (common when streaming) return nothing and keep the state."""
+
+    @functools.wraps(forward)
+    def wrapper(self, x: torch.Tensor, state: Optional[State] = None):
+        if x.shape[1] == 0:
+            state = self._state(x, state)
+            return x.new_zeros(x.shape[0], 0, self.d_model), state
+        return forward(self, x, state)
+
+    return wrapper
+
+
 class RecurrentMixer(nn.Module):
     """Base class: ``forward(x, state) -> (y, state)`` plus ``step`` and ``init_state``."""
 
     d_model: int
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "forward" in cls.__dict__:
+            cls.forward = _allow_empty(cls.__dict__["forward"])
 
     def init_state(self, batch: int, device=None, dtype=None) -> State:
         raise NotImplementedError
