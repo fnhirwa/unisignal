@@ -33,7 +33,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from unisignal.kernels import use_triton_for
 from unisignal.nn.scan import chunked_gla, linear_scan
+
+# head sizes the fused Triton sLSTM kernel supports (tl.dot needs >= 16)
+SLSTM_KERNEL_HEAD_DIMS = (16, 32, 64)
 
 __all__ = [
     "State",
@@ -203,22 +207,38 @@ class SLSTM(RecurrentMixer):
         # (B, T, 4, H, dh) with gate order i, f, z, o
         pre = torch.cat([self.w_if(xc), self.w_zo(x)], dim=-1).view(b, t, 4, hh, dh)
         h, c, n, m = (state[k].view(b, hh, dh) for k in ("h", "c", "n", "m"))
-        outs = []
-        for step in range(t):
-            rec = torch.einsum("bhd,hde->bhe", h, self.r).view(b, hh, 4, dh).transpose(1, 2)
-            i_, f_, z_, o_ = (pre[:, step] + rec).unbind(1)
-            log_f = F.logsigmoid(f_)
-            m_new = torch.maximum(log_f + m, i_)
-            i_g = torch.exp(i_ - m_new)
-            f_g = torch.exp(log_f + m - m_new)
-            c = f_g * c + i_g * torch.tanh(z_)
-            n = f_g * n + i_g
-            m = m_new
-            h = torch.sigmoid(o_) * c / n
-            outs.append(h)
-        y = torch.stack(outs, dim=1).reshape(b, t, d)
+        if dh in SLSTM_KERNEL_HEAD_DIMS and use_triton_for(pre, self.r):
+            from unisignal.kernels.slstm import fused_slstm
+
+            hs, c, n, m = fused_slstm(pre, self.r, h, c, n, m)
+            h = hs[:, -1]
+        else:
+            hs, (h, c, n, m) = slstm_recurrence(pre, self.r, h, c, n, m)
+        y = hs.reshape(b, t, d)
         new_state.update(h=h.reshape(b, d), c=c.reshape(b, d), n=n.reshape(b, d), m=m.reshape(b, d))
         return self.out(self.norm(y)), new_state
+
+
+def slstm_recurrence(pre, r, h, c, n, m):
+    """Reference sLSTM loop (PyTorch). ``pre`` is ``(B, T, 4, H, d)``, states ``(B, H, d)``.
+
+    Returns ``(h_all (B, T, H, d), (h, c, n, m))``.
+    """
+    b, t, _, hh, dh = pre.shape
+    outs = []
+    for step in range(t):
+        rec = torch.einsum("bhd,hde->bhe", h, r).view(b, hh, 4, dh).transpose(1, 2)
+        i_, f_, z_, o_ = (pre[:, step] + rec).unbind(1)
+        log_f = F.logsigmoid(f_)
+        m_new = torch.maximum(log_f + m, i_)
+        i_g = torch.exp(i_ - m_new)
+        f_g = torch.exp(log_f + m - m_new)
+        c = f_g * c + i_g * torch.tanh(z_)
+        n = f_g * n + i_g
+        m = m_new
+        h = torch.sigmoid(o_) * c / n
+        outs.append(h)
+    return torch.stack(outs, dim=1), (h, c, n, m)
 
 
 def _mlstm_chunk(q, k, v, log_i, log_f, c0, n0, m0):
@@ -342,8 +362,8 @@ class MinGRU(RecurrentMixer):
         state = self._state(x, state)
         z, cand = self.proj(x).chunk(2, dim=-1)
         z = torch.sigmoid(z)
-        h = linear_scan((1 - z).transpose(1, 2), (z * cand).transpose(1, 2), state["h"])
-        return self.out(h.transpose(1, 2)), {"h": h[..., -1]}
+        h = linear_scan(1 - z, z * cand, state["h"], dim=1)
+        return self.out(h), {"h": h[:, -1]}
 
 
 class RGLRU(RecurrentMixer):
@@ -381,9 +401,8 @@ class RGLRU(RecurrentMixer):
         r, i = torch.sigmoid(self.w_r(u)), torch.sigmoid(self.w_i(u))
         log_a = -self.c * r * F.softplus(-self.lam)
         mult = torch.sqrt((-torch.expm1(2 * log_a)).clamp_min(1e-12))
-        h = linear_scan(log_a.exp().transpose(1, 2), (mult * i * u).transpose(1, 2), state["h"])
-        y = self.out(h.transpose(1, 2) * gate)
-        return y, {"h": h[..., -1], "conv": conv_state}
+        h = linear_scan(log_a.exp(), mult * i * u, state["h"], dim=1)
+        return self.out(h * gate), {"h": h[:, -1], "conv": conv_state}
 
 
 class Mamba2(RecurrentMixer):
