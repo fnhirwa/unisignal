@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unisignal"
-version = "0.1.0a0"
+dynamic = ["version"]
 description = "A unified deep learning library for signal processing"
 readme = "README.md"
 authors = [
@@ -21,6 +21,7 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
     "Topic :: Multimedia :: Sound/Audio :: Analysis",
@@ -87,6 +88,9 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
+
+[tool.setuptools.dynamic]
+version = {attr = "unisignal.__version__"}
 
 [tool.setuptools.package-data]
 unisignal = ["_ext/*.pyx", "py.typed"]
