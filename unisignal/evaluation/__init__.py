@@ -6,9 +6,11 @@ from unisignal.evaluation.metrics import (
     average_precision,
     balanced_accuracy,
     confusion_matrix,
+    crps_quantile,
     f1_macro,
     f1_weighted,
     hamming_loss,
+    interval_coverage,
     mae,
     mase,
     mean_average_precision_1d,
@@ -25,4 +27,5 @@ from unisignal.evaluation.metrics import (
     snr_improvement,
     stoi_score,
     top_k_accuracy,
+    weighted_quantile_loss,
 )
