@@ -16,6 +16,8 @@ print(list_models())
 | `tcn` / `tcn_forecaster` | Dilated causal convolutions, suitable for streaming. |
 | `modern_tcn` / `modern_tcn_forecaster` | Large-kernel depthwise convs plus grouped ConvFFNs. Call `reparameterize()` before deployment. |
 | `minirocket` | Random-convolution features with a closed-form ridge head. Trains in seconds. |
+| `patch_recurrent_forecaster` | TiRex-style pretrainable quantile forecaster (sLSTM by default). NaN-aware, zero-shot `forecast()`. See [Foundation models](foundation.md). |
+| `recurrent_classifier` | Framed recurrent classifier (RG-LRU by default) with exact chunked `stream()`. |
 
 ## Audio
 

@@ -16,6 +16,10 @@
 
 ::: unisignal.models.general.rocket
 
+::: unisignal.models.general.patch_recurrent
+
+::: unisignal.models.general.recurrent_classifier
+
 ## Audio
 
 ::: unisignal.models.audio.ast

@@ -94,6 +94,7 @@ nav:
       - Transforms: guide/transforms.md
       - Training: guide/training.md
       - Evaluation: guide/evaluation.md
+      - Foundation models: guide/foundation.md
       - Inference: guide/inference.md
       - Saving & the Hub: guide/hub.md
       - Extending UniSignal: guide/extending.md
@@ -105,12 +106,14 @@ nav:
       - Forecasting: examples/notebooks/04_forecasting.ipynb
       - Source separation: examples/notebooks/05_source_separation.ipynb
       - MiniRocket: examples/notebooks/06_minirocket.ipynb
+      - Foundation models: examples/notebooks/07_foundation_models.ipynb
   - API reference:
       - unisignal: api/unisignal.md
       - core: api/core.md
       - base: api/base.md
       - models: api/models.md
       - nn: api/nn.md
+      - foundation: api/foundation.md
       - transforms: api/transforms.md
       - data: api/data.md
       - training: api/training.md
