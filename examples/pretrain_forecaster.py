@@ -18,6 +18,7 @@ pushed with ``model.push_to_hub`` and registered via
 
 import argparse
 import json
+import logging
 
 import torch
 
@@ -57,6 +58,7 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default="checkpoints/patch-recurrent")
     args = p.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
     config = PatchRecurrentForecasterConfig(
         context_length=args.context_length,
