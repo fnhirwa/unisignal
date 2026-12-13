@@ -39,6 +39,9 @@ All notable changes to this project are documented here. The format follows
 - Fused Triton kernels (`unisignal.kernels`) for the sLSTM recurrence and the
   linear scan, with hand-written backward passes; used automatically on CUDA
   (about 4.6x faster sLSTM forecaster training, up to 58x on long sequences).
+- `kernel_synth_bank` builds KernelSynth series in batches on the GPU;
+  `SyntheticForecastingDataset` draws GP items from such a bank, so data
+  loading no longer limits pretraining (about 200 ms to 60 ms per step).
 
 ### Changed
 - Renamed the distribution and import package from `signalkit` to

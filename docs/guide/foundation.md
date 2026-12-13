@@ -151,6 +151,14 @@ item = ds[0]
 print(item["past"].shape, item["future"].shape)  # (1, 512) (1, 64)
 ```
 
+Gaussian-process draws are the expensive part, since each needs a Cholesky
+factorisation. The dataset therefore builds a bank of `kernel_bank_size`
+series once, batched and on the GPU when one is available. GP items are drawn
+from the bank with a random sign and time reversal; Chronos similarly
+pretrains on a fixed KernelSynth set. Data loading then takes about 10 ms per
+batch of 128 and stays well below a training step. Pass
+`kernel_bank_size=None` to draw a fresh GP for every item instead.
+
 `examples/pretrain_forecaster.py` wraps the whole loop. It reports
 zero-shot WQL on held-out series next to the naive forecast:
 
