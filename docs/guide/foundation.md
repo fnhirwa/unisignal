@@ -38,10 +38,10 @@ y_t, s = mixer.step(torch.randn(2, 32), s)   # one sample at a time
 
 | Mixer | Recurrence | Training form | Notes |
 |---|---|---|---|
-| `slstm` | xLSTM scalar memory, exponential gating, block-diagonal recurrent weights | loop | Can track state, which linear recurrences cannot. TiRex is built from these. |
+| `slstm` | xLSTM scalar memory, exponential gating, block-diagonal recurrent weights | fused Triton kernel on GPU, loop elsewhere | Can track state, which linear recurrences cannot. TiRex is built from these. |
 | `mlstm` | xLSTM matrix memory | stabilised parallel form, chunked | Fast. Up-projection block with conv and output gate. |
-| `mingru` | `h = (1 - z) h + z h~`, gates from the input only | parallel scan | Smallest and fastest. |
-| `rglru` | Hawk/Griffin real-gated LRU with conv and GELU gate | parallel scan | Strong default for raw signals. |
+| `mingru` | `h = (1 - z) h + z h~`, gates from the input only | scan (Triton on GPU) | Smallest and fastest. |
+| `rglru` | Hawk/Griffin real-gated LRU with conv and GELU gate | scan (Triton on GPU) | Strong default for raw signals. |
 | `mamba2` | selective SSM with scalar decay per head (SSD) | chunked matmuls | Large state (`d_state × head_dim` per head). |
 
 `RecurrentBlock` adds a pre-norm residual and a SwiGLU FFN around a mixer.
@@ -53,6 +53,31 @@ The kernels in `unisignal.nn.scan` only multiply decays and add, or exponentiate
 differences of cumulative log-decays that are always ≤ 0. They therefore
 neither overflow nor divide by vanishing products, however long the
 sequence.
+
+### Fused GPU kernels
+
+On CUDA, two Triton kernels (`unisignal.kernels`) replace the PyTorch code
+paths automatically:
+
+* **sLSTM.** The whole recurrence runs in one persistent kernel per
+  (batch block, head). The recurrent matrices stay in registers, and the
+  backward kernel walks time in reverse.
+* **Linear scan** (minGRU, RG-LRU). The kernel is sequential in time and
+  parallel over channels, and its backward is a reverse scan.
+
+Both accumulate in fp32 and match the PyTorch paths to float tolerance; the
+GPU parity tests check this. The sLSTM kernel supports head sizes 16, 32 and
+64, and other sizes fall back to the loop. Measured on an RTX 2050:
+
+| Workload | PyTorch | Triton |
+|---|---|---|
+| sLSTM forecaster training step (B=128, context 512, bf16) | 212 ms | 46 ms |
+| sLSTM fwd+bwd, T=1024, D=128 | 2376 ms | 41 ms |
+| minGRU fwd+bwd, T=1024 | 28 ms | 3.9 ms |
+| RG-LRU fwd+bwd, T=1024 | 35 ms | 11 ms |
+
+Set `UNISIGNAL_DISABLE_TRITON=1` or call
+`unisignal.kernels.set_triton_enabled(False)` to force the PyTorch paths.
 
 ## PatchRecurrentForecaster
 

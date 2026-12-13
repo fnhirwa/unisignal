@@ -114,6 +114,7 @@ nav:
       - models: api/models.md
       - nn: api/nn.md
       - foundation: api/foundation.md
+      - kernels: api/kernels.md
       - transforms: api/transforms.md
       - data: api/data.md
       - training: api/training.md

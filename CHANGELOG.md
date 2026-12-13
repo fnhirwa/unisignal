@@ -36,6 +36,9 @@ All notable changes to this project are documented here. The format follows
 - Probabilistic forecasting: pinball loss, `wql`, `crps` and `coverage`
   metrics; the trainer collects quantile forecasts.
 - `examples/pretrain_forecaster.py` and a foundation-model notebook.
+- Fused Triton kernels (`unisignal.kernels`) for the sLSTM recurrence and the
+  linear scan, with hand-written backward passes; used automatically on CUDA
+  (about 4.6x faster sLSTM forecaster training, up to 58x on long sequences).
 
 ### Changed
 - Renamed the distribution and import package from `signalkit` to

@@ -656,6 +656,7 @@ Phases 5–8 (foundation models and newer architectures) are planned in §16.
 - [x] Recurrent / state-space mixers (`nn.recurrent`, `nn.scan`): sLSTM, mLSTM, minGRU, RG-LRU, Mamba-2
 - [x] Own pretrainable foundation forecaster (`PatchRecurrentForecaster`, TiRex-style) and synthetic pretraining data
 - [x] Streaming recurrent classifier
+- [x] Fused Triton kernels for sLSTM and the linear scan
 - [ ] LoRA for grouped `Conv1d`, `msis` metric, Chronos-style tokenizer, montage embeddings
 - [ ] Benchmark harness (GIFT-Eval, fev-bench, UCR, PTB-XL)
 
@@ -839,13 +840,13 @@ adapt end to end.
 | Pretraining data | `unisignal.foundation.synthetic` | KernelSynth-style GP, structural and signal-like generators, TSMixup, scale randomisation, gaps, short contexts; deterministic per index. |
 | Adaptation | `unisignal.foundation.adapt` | LoRA (zero-initialised B, exact merge), backbone freezing. |
 | Streaming classifier | `RecurrentClassifier` | Framed recurrence with an exact chunked `stream()`. |
+| Fused kernels | `unisignal.kernels` | Triton sLSTM (persistent per batch-block and head; reverse-time backward; stabiliser treated as constant) and linear scan. The sLSTM forecaster's training step drops from 212 ms to 46 ms; PyTorch fallback everywhere else. |
 
 Next steps:
 
 - Pretrain a larger checkpoint on synthetic data plus permissively
   licensed real corpora, and publish it through the registry.
 - Evaluate on GIFT-Eval and fev-bench once the harness exists.
-- Add a fused sLSTM kernel, since the loop dominates training time.
 - Use the same backbone for an IQ and biosignal encoder (masked-patch
   pretraining).
 
