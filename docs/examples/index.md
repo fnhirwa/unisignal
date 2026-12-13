@@ -13,6 +13,7 @@ the code stays in sync with the library.
 | [Forecasting](notebooks/04_forecasting.ipynb) | general | `ModernTCN` vs `PatchTST` vs seasonal naive, kernel re-parameterization |
 | [Source separation](notebooks/05_source_separation.ipynb) | audio | `Conv-TasNet`, PIT SI-SNR, SI-SNRi, variable-length inference |
 | [MiniRocket](notebooks/06_minirocket.ipynb) | general | closed-form training in seconds, compiled vs torch backends |
+| [Foundation models](notebooks/07_foundation_models.ipynb) | general | recurrent mixers, synthetic pretraining, zero-shot quantile forecasts, LoRA, streaming classification |
 
 Run them locally:
 
