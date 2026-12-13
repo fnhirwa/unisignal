@@ -86,7 +86,8 @@ def chunked_gla(
         y_t = S_t^T q_t                              # (d_v,)
 
     Args:
-        q, k: ``(B, H, T, d_k)``.
+        q: queries ``(B, H, T, d_k)``.
+        k: keys ``(B, H, T, d_k)``.
         v: ``(B, H, T, d_v)``.
         log_decay: ``g``, ``(B, H, T)``, must be ``<= 0``.
         initial_state: ``(B, H, d_k, d_v)`` or None.

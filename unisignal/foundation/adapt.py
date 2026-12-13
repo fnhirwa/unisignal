@@ -137,7 +137,9 @@ def apply_lora(
     Args:
         model: model to adapt.
         targets: glob patterns on qualified module names to adapt.
-        rank, alpha, dropout: `LoRALinear` settings.
+        rank: adapter rank (see `LoRALinear`).
+        alpha: adapter scaling numerator.
+        dropout: dropout on the adapter input.
         trainable: extra modules kept fully trainable (e.g. a new head).
         exclude: patterns never adapted (applied after ``targets``).
 

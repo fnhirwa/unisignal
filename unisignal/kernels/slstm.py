@@ -236,13 +236,23 @@ class _FusedSLSTM(torch.autograd.Function):
         return d_pre, d_r, d_h0, d_c0, d_n0, None
 
 
-def fused_slstm(pre, r, h0, c0, n0, m0):
+def fused_slstm(
+    pre: torch.Tensor,
+    r: torch.Tensor,
+    h0: torch.Tensor,
+    c0: torch.Tensor,
+    n0: torch.Tensor,
+    m0: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Run the sLSTM recurrence.
 
     Args:
         pre: input pre-activations ``(B, T, 4, H, d)`` (gates i, f, z, o).
         r: recurrent weights ``(H, d, 4d)``.
-        h0, c0, n0, m0: initial states ``(B, H, d)``.
+        h0: initial hidden state ``(B, H, d)``.
+        c0: initial cell state ``(B, H, d)``.
+        n0: initial normaliser state ``(B, H, d)``.
+        m0: initial stabiliser state ``(B, H, d)``.
 
     Returns:
         ``(h_all (B, T, H, d), c_T, n_T, m_T)`` in float32.
