@@ -24,6 +24,18 @@ All notable changes to this project are documented here. The format follows
   detection metrics; `build_compute_metrics`.
 - Inference: `unisignal.pipeline` loading model and saved preprocessing.
 - CI: lint, test matrix, no-extension and minimal-dependency jobs; wheels.
+- Recurrent layers (`unisignal.nn.recurrent`): sLSTM, mLSTM, minGRU,
+  RG-LRU and Mamba-2 mixers with exact chunked streaming, built on parallel
+  scan kernels (`unisignal.nn.scan`).
+- Foundation-model layer (`unisignal.foundation`): zero-shot `forecast()` API,
+  LoRA adapters, a pretrained-checkpoint registry with license gating and
+  checksums, and synthetic pretraining data (KernelSynth-style GP, structural
+  and signal-like generators, TSMixup).
+- Models: `PatchRecurrentForecaster` (TiRex-style pretrainable quantile
+  forecaster) and `RecurrentClassifier` (streaming classification).
+- Probabilistic forecasting: pinball loss, `wql`, `crps` and `coverage`
+  metrics; the trainer collects quantile forecasts.
+- `examples/pretrain_forecaster.py` and a foundation-model notebook.
 
 ### Changed
 - Renamed the distribution and import package from `signalkit` to

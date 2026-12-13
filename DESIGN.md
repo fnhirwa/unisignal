@@ -649,6 +649,16 @@ Status as of 2026-12: `[x]` done, `[~]` partial, `[ ]` open.
 
 Phases 5–8 (foundation models and newer architectures) are planned in §16.
 
+### Phase 5: Foundations (in progress)
+- [x] Probabilistic forecasting: pinball loss, `wql` / `crps` / `coverage` metrics, trainer support for quantile outputs
+- [x] LoRA for `nn.Linear`, `freeze_backbone`, adapter-only state dicts
+- [~] Pretrained registry: license gate and checksums (done); upstream weight converters (open)
+- [x] Recurrent / state-space mixers (`nn.recurrent`, `nn.scan`): sLSTM, mLSTM, minGRU, RG-LRU, Mamba-2
+- [x] Own pretrainable foundation forecaster (`PatchRecurrentForecaster`, TiRex-style) and synthetic pretraining data
+- [x] Streaming recurrent classifier
+- [ ] LoRA for grouped `Conv1d`, `msis` metric, Chronos-style tokenizer, montage embeddings
+- [ ] Benchmark harness (GIFT-Eval, fev-bench, UCR, PTB-XL)
+
 ## 15. References
 
 ### Core Papers (implement these models first)
@@ -730,6 +740,7 @@ before work starts.
 | A | **Moirai 2** (Salesforce) | Any-variate attention; native multivariate | Uses our montage-free variate embedding |
 | A | **TTM** (IBM TinyTimeMixers, latest release) | < 5M params, CPU-friendly; top-5 on GIFT-Eval in April 2026 | Good default for edge deployment |
 | A | iTransformer, TimeMixer, DLinear | Cheap supervised baselines | DLinear is required as the floor baseline |
+| A | **TiRex** (NX-AI) | xLSTM (sLSTM) decoder with contiguous patch masking; strong short- and long-horizon GIFT-Eval results | Our `PatchRecurrentForecaster` follows its design (§16.6). Loading the original weights needs a converter; check each release's license (v1 is under the NX-AI community license) |
 | B | Timestral, TimeH2O | Recent preprints claiming top GIFT-Eval scores | Watchlist until results are verified on the public leaderboard |
 
 #### General time series: classification and representation
@@ -811,3 +822,30 @@ compiled kernel without a PyTorch fallback and a parity test.
 - ECG: holistic ECG-FM benchmark (https://arxiv.org/abs/2601.21830); open ECG/PPG model review (https://www.nature.com/articles/s41746-026-03101-7); HuBERT-ECG (https://github.com/Edoar-do/HuBERT-ECG); LAEF (https://arxiv.org/abs/2608.03690)
 - Audio: EAT (https://ijcai.org/proceedings/2024/421); separation survey (https://www.mdpi.com/2504-2289/9/11/289)
 - RF: IQFM (https://arxiv.org/abs/2506.06718); LWM-Spectro (https://arxiv.org/abs/2601.08780); RFShape (https://arxiv.org/abs/2611.03947); EMind (https://arxiv.org/abs/2508.18785)
+
+### 16.6 Recurrent foundation models (implemented)
+
+Rather than only wrapping upstream checkpoints, UniSignal ships a
+pretrainable foundation forecaster built from its own recurrent layers.
+This gives a license-clean model that users can pretrain, inspect and
+adapt end to end.
+
+| Component | Module | Notes |
+|---|---|---|
+| Scan kernels | `unisignal.nn.scan` | Hillis-Steele `linear_scan` (multiplications and additions only, so it is stable for any decay) and `chunked_gla` (intra-chunk masked attention plus inter-chunk state scan; every exponent is ≤ 0). Both accept and return state. |
+| Mixers | `unisignal.nn.recurrent` | `slstm` (exponential gating with normaliser and stabiliser, block-diagonal recurrence; loop), `mlstm` (stabilised parallel form, chunked), `mingru`, `rglru` (Hawk), `mamba2` (SSD). One interface: `forward(x, state) -> (y, state)` and `step`. Streaming parity is tested for every mixer. |
+| `PatchRecurrentForecaster` | `unisignal.models` | Channel-independent; NaN-aware patch embedding with a mask channel; next-patch quantile head; contiguous patch masking, so a multi-patch horizon needs one pass; optional autoregressive rollout that reuses the state. |
+| Zero-shot API | `unisignal.foundation.base` | `forecast(context, horizon, quantile_levels)` on ragged or NaN-containing series; `embed`. |
+| Pretraining data | `unisignal.foundation.synthetic` | KernelSynth-style GP, structural and signal-like generators, TSMixup, scale randomisation, gaps, short contexts; deterministic per index. |
+| Adaptation | `unisignal.foundation.adapt` | LoRA (zero-initialised B, exact merge), backbone freezing. |
+| Streaming classifier | `RecurrentClassifier` | Framed recurrence with an exact chunked `stream()`. |
+
+Next steps:
+
+- Pretrain a larger checkpoint on synthetic data plus permissively
+  licensed real corpora, and publish it through the registry.
+- Evaluate on GIFT-Eval and fev-bench once the harness exists.
+- Add a fused sLSTM kernel, since the loop dominates training time.
+- Use the same backbone for an IQ and biosignal encoder (masked-patch
+  pretraining).
+

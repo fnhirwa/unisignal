@@ -75,7 +75,8 @@ notebooks, is at **https://fnhirwa.github.io/unisignal/**.
 [`examples/notebooks/`](https://github.com/fnhirwa/unisignal/tree/main/examples/notebooks) has end-to-end notebooks:
 quickstart classification, RF modulation recognition, ECG preprocessing with
 multi-label classification, forecasting with ModernTCN and PatchTST,
-Conv-TasNet source separation, and MiniRocket.
+Conv-TasNet source separation, MiniRocket, and recurrent foundation models
+(synthetic pretraining, zero-shot quantile forecasts, LoRA, streaming).
 
 ## Models
 
@@ -91,6 +92,8 @@ filters them, `create(name, **config)` builds one, and
 | `tcn`, `tcn_forecaster` | TCN | all | classification, forecasting | Bai et al. 2018 |
 | `modern_tcn`, `modern_tcn_forecaster` | ModernTCN | all | classification, forecasting | Luo & Wang 2024 |
 | `minirocket` | MiniRocket + ridge | all | classification | Dempster et al. 2021 |
+| `patch_recurrent_forecaster` | TiRex-style patch xLSTM, quantile forecasts, zero-shot `forecast()` | all | forecasting (probabilistic) | Auer et al. 2025 |
+| `recurrent_classifier` | Framed recurrent classifier (RG-LRU, sLSTM, mLSTM, minGRU, Mamba-2) with streaming | all | classification | De et al. 2024 |
 | `ast` | Audio Spectrogram Transformer | audio | classification | Gong et al. 2021 |
 | `ecapa_tdnn` | ECAPA-TDNN (AAM-softmax) | audio | classification / speaker embedding | Desplanques et al. 2020 |
 | `conv_tasnet` | Conv-TasNet | audio, rf, biomedical | separation | Luo & Mesgarani 2019 |
@@ -104,7 +107,7 @@ Each model implements a task contract:
 | Task | Forward | Output |
 |---|---|---|
 | classification | `model(signal, labels=None, attention_mask=None)` | `{"loss", "logits"}` |
-| forecasting | `model(past, future=None)` | `{"loss", "predictions"}` |
+| forecasting | `model(past, future=None)` | `{"loss", "predictions"}` (+ `"quantiles"` for probabilistic forecasters) |
 | separation | `model(mixture, sources=None)` | `{"loss", "estimates"}` (PIT SI-SNR) |
 | denoising | `model(noisy, clean=None)` | `{"loss", "enhanced"}` |
 | detection | `model(signal, targets=None)` | `{"loss", ...}` |
@@ -112,6 +115,22 @@ Each model implements a task contract:
 Models also declare capability tags (`variable_length`, `causal`,
 `input_type`, `sample_rate`, ...), which the library uses to check that a
 dataset, its transforms and a model are compatible.
+
+## Foundation models and recurrent layers
+
+`unisignal.nn.recurrent` provides sLSTM, mLSTM, minGRU, RG-LRU and Mamba-2
+mixers with exact streaming state. `PatchRecurrentForecaster` builds on them
+as a TiRex-style forecaster that can be pretrained on the bundled synthetic
+data (`examples/pretrain_forecaster.py`) and then used zero-shot:
+
+```py
+fc = model.forecast([series_a, series_b], horizon=96)   # ragged, NaN-aware
+fc.quantiles      # (2, 96, 9); fc.median -> (2, 96)
+```
+
+`unisignal.foundation` adds LoRA (`apply_lora` / `merge_lora`) and a
+license-gated checkpoint registry. See the
+[guide](https://fnhirwa.github.io/unisignal/guide/foundation/).
 
 ## Data
 
@@ -158,7 +177,7 @@ pipeline replays exactly the preprocessing used in training.
 
 Metrics cover classification, multi-label, regression/forecasting,
 separation and detection. Examples: accuracy, top-k, F1 (macro/weighted),
-balanced accuracy, AUROC, AP, Hamming loss, MSE/MAE/sMAPE/MASE,
+balanced accuracy, AUROC, AP, Hamming loss, MSE/MAE/sMAPE/MASE, WQL/CRPS/coverage,
 SI-SNR(i)/SDR/SNR, optional PESQ/STOI, and 1D mAP. Classification metrics are
 tested for parity with scikit-learn.
 `build_compute_metrics(task)` returns a ready-to-use `compute_metrics` function.
