@@ -20,7 +20,7 @@ values and short contexts so models learn scale invariance and NaN handling.
 from __future__ import annotations
 
 import math
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional, Sequence, Union
 
 import torch
 from torch.utils.data import Dataset
@@ -29,6 +29,7 @@ from unisignal.nn.scan import linear_scan
 
 __all__ = [
     "kernel_synth",
+    "kernel_synth_bank",
     "structural_series",
     "oscillatory_series",
     "tsmixup",
@@ -51,8 +52,8 @@ def _log_uniform(lo: float, hi: float, g: torch.Generator) -> float:
     return math.exp(_uniform(math.log(lo), math.log(hi), g))
 
 
-def _random_kernel(x: torch.Tensor, g: torch.Generator) -> torch.Tensor:
-    d = x[:, None] - x[None, :]
+def _random_kernel(x: torch.Tensor, d: torch.Tensor, g: torch.Generator) -> torch.Tensor:
+    """One random base kernel on grid ``x`` with pairwise differences ``d``."""
     kind = _choice(("periodic", "rbf", "rq", "linear", "white", "const"), g)
     n = len(x)
     if kind == "periodic":
@@ -70,26 +71,77 @@ def _random_kernel(x: torch.Tensor, g: torch.Generator) -> torch.Tensor:
         c = _choice((0.0, 0.5, 1.0), g)
         return (x[:, None] - c) * (x[None, :] - c)
     if kind == "white":
-        return _choice((0.01, 0.05, 0.1), g) * torch.eye(n, dtype=x.dtype)
-    return torch.full((n, n), _choice((0.1, 1.0), g), dtype=x.dtype)
+        return _choice((0.01, 0.05, 0.1), g) * torch.eye(n, dtype=x.dtype, device=x.device)
+    return torch.full((n, n), _choice((0.1, 1.0), g), dtype=x.dtype, device=x.device)
+
+
+def _composite_kernel(x, d, g: torch.Generator, max_kernels: int) -> torch.Tensor:
+    k = _random_kernel(x, d, g)
+    for _ in range(int(torch.randint(max_kernels, (1,), generator=g))):
+        other = _random_kernel(x, d, g)
+        k = k + other if float(torch.rand((), generator=g)) < 0.5 else k * other
+    return k
+
+
+def _gp_samples(kernels: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+    """``L z`` for a batch of covariances ``(N, T, T)``; jitter grows until Cholesky succeeds."""
+    n = kernels.shape[-1]
+    eye = torch.eye(n, dtype=kernels.dtype, device=kernels.device)
+    jitter = 1e-6 * kernels.diagonal(dim1=-2, dim2=-1).abs().mean(-1).clamp_min(1.0)
+    chol = torch.zeros_like(kernels)
+    todo = torch.arange(len(kernels), device=kernels.device)
+    for _ in range(8):
+        c, info = torch.linalg.cholesky_ex(kernels[todo] + jitter[todo, None, None] * eye)
+        ok = info == 0
+        chol[todo[ok]] = c[ok]
+        todo = todo[~ok]
+        if len(todo) == 0:
+            break
+        jitter[todo] *= 10
+    return (chol @ z).squeeze(-1)
 
 
 def kernel_synth(length: int, generator: torch.Generator, max_kernels: int = 5) -> torch.Tensor:
     """One GP sample with a random composite kernel (KernelSynth)."""
     x = torch.linspace(0, 1, length, dtype=torch.float64)
-    k = _random_kernel(x, generator)
-    for _ in range(int(torch.randint(max_kernels, (1,), generator=generator))):
-        other = _random_kernel(x, generator)
-        k = k + other if float(torch.rand((), generator=generator)) < 0.5 else k * other
-    eye = torch.eye(length, dtype=torch.float64)
-    jitter = 1e-6 * float(k.diagonal().abs().mean().clamp_min(1.0))
-    for _ in range(6):
-        chol, info = torch.linalg.cholesky_ex(k + jitter * eye)
-        if int(info) == 0:
-            break
-        jitter *= 10
-    z = torch.randn(length, 1, dtype=torch.float64, generator=generator)
-    return (chol @ z).squeeze(-1).float()
+    k = _composite_kernel(x, x[:, None] - x[None, :], generator, max_kernels)
+    z = torch.randn(1, length, 1, dtype=torch.float64, generator=generator)
+    return _gp_samples(k[None], z)[0].float()
+
+
+def kernel_synth_bank(
+    num: int,
+    length: int,
+    seed: int = 0,
+    max_kernels: int = 5,
+    device: Optional[Union[str, torch.device]] = None,
+    batch_size: Optional[int] = None,
+) -> torch.Tensor:
+    """``num`` KernelSynth samples ``(num, length)``, built in batches.
+
+    Kernel matrices (float32) and Cholesky factorisations (float64) run
+    batched on ``device`` (default: CUDA if available), which is one to two orders of
+    magnitude faster than one sample at a time on CPU. Sample ``i`` depends
+    only on ``(seed, i)``. Returned on CPU as float32.
+    """
+    if device is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    if batch_size is None:  # ~256 MB of float64 covariances per batch
+        batch_size = max(1, int(256e6 // (8 * length * length)))
+    # kernels are built in float32 (fp64 elementwise is slow on consumer GPUs);
+    # only the factorisation needs float64
+    x = torch.linspace(0, 1, length, dtype=torch.float32, device=device)
+    d = x[:, None] - x[None, :]
+    out = []
+    for start in range(0, num, batch_size):
+        ks, zs = [], []
+        for i in range(start, min(num, start + batch_size)):
+            g = torch.Generator().manual_seed(seed * 1_000_003 + i)
+            ks.append(_composite_kernel(x, d, g, max_kernels))
+            zs.append(torch.randn(length, 1, dtype=torch.float64, generator=g))
+        z = torch.stack(zs).to(device)
+        out.append(_gp_samples(torch.stack(ks).double(), z).float().cpu())
+    return torch.cat(out) if out else torch.empty(0, length)
 
 
 def structural_series(length: int, generator: torch.Generator) -> torch.Tensor:
@@ -196,6 +248,12 @@ class SyntheticForecastingDataset(Dataset):
         short_context_prob: probability that the past is truncated (left NaN).
         scale_range: log-uniform range of a random output scale.
         seed: base seed; item ``i`` uses ``seed * 1_000_003 + i``.
+        kernel_bank_size: precompute this many KernelSynth series once (batched,
+            on GPU when available) and draw GP items from the bank with a random
+            sign and time reversal, as Chronos pretrains on a fixed KernelSynth
+            set. Keeps data loading far below a training step. ``None`` or 0
+            draws a fresh GP per item (exact but about 10 ms each on CPU).
+        bank_device: device for building the bank (default: CUDA if available).
     """
 
     def __init__(
@@ -211,6 +269,8 @@ class SyntheticForecastingDataset(Dataset):
         short_context_prob: float = 0.15,
         scale_range: tuple[float, float] = (1e-2, 1e3),
         seed: int = 0,
+        kernel_bank_size: Optional[int] = 4096,
+        bank_device: Optional[Union[str, torch.device]] = None,
     ):
         unknown = set(kinds) - set(GENERATORS)
         if unknown:
@@ -223,12 +283,28 @@ class SyntheticForecastingDataset(Dataset):
         self.mixup_prob, self.max_mixup = mixup_prob, max_mixup
         self.missing_prob, self.short_context_prob = missing_prob, short_context_prob
         self.scale_range, self.seed = scale_range, seed
+        self.kernel_bank: Optional[torch.Tensor] = None
+        if "kernel" in self.kinds and kernel_bank_size:
+            self.kernel_bank = kernel_synth_bank(
+                min(kernel_bank_size, num_samples),
+                context_length + prediction_length,
+                seed=seed + 7919,
+                device=bank_device,
+            )
 
     def __len__(self) -> int:
         return self.num_samples
 
     def _one(self, length: int, g: torch.Generator) -> torch.Tensor:
         kind = self.kinds[int(torch.multinomial(self.weights, 1, generator=g))]
+        if kind == "kernel" and self.kernel_bank is not None:
+            y = self.kernel_bank[int(torch.randint(len(self.kernel_bank), (1,), generator=g))]
+            # stationary-ish GP draws stay plausible under sign flip and time reversal
+            if float(torch.rand((), generator=g)) < 0.5:
+                y = -y
+            if float(torch.rand((), generator=g)) < 0.5:
+                y = y.flip(0)
+            return y.clone()
         return GENERATORS[kind](length, g)
 
     def __getitem__(self, idx: int) -> dict[str, torch.Tensor]:

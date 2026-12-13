@@ -114,3 +114,26 @@ def test_synthetic_dataset_items():
         ds[50]
     with pytest.raises(ValueError, match="unknown generators"):
         SyntheticForecastingDataset(1, 8, 2, kinds=["nope"])
+
+
+def test_kernel_bank_is_deterministic_and_finite():
+    from unisignal.foundation import kernel_synth_bank
+
+    a = kernel_synth_bank(6, 120, seed=3, device="cpu", batch_size=4)
+    b = kernel_synth_bank(6, 120, seed=3, device="cpu", batch_size=6)
+    assert a.shape == (6, 120) and torch.isfinite(a).all()
+    assert torch.allclose(a, b)  # independent of batching
+    assert not torch.allclose(a, kernel_synth_bank(6, 120, seed=4, device="cpu"))
+    if torch.cuda.is_available():  # same draws; fp32 kernels differ slightly across devices
+        assert torch.allclose(a, kernel_synth_bank(6, 120, seed=3, device="cuda"), atol=2e-2)
+
+
+def test_dataset_draws_gp_items_from_bank():
+    ds = SyntheticForecastingDataset(40, 32, 8, kinds=["kernel"], mixup_prob=0.0, seed=2)
+    assert ds.kernel_bank.shape == (40, 40)
+    item = ds[5]
+    assert torch.isfinite(item["future"]).all()
+    fresh = SyntheticForecastingDataset(40, 32, 8, kinds=["kernel"], kernel_bank_size=None)
+    assert fresh.kernel_bank is None and torch.isfinite(fresh[3]["future"]).all()
+    no_gp = SyntheticForecastingDataset(40, 32, 8, kinds=["structural"])
+    assert no_gp.kernel_bank is None
