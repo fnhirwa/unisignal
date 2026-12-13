@@ -27,23 +27,37 @@ from typing import Optional
 import torch
 import torch.nn.functional as F
 
+from unisignal.kernels import use_triton_for
+
 __all__ = ["linear_scan", "chunked_gla", "gla_step"]
 
 
 def linear_scan(
-    a: torch.Tensor, b: torch.Tensor, h0: Optional[torch.Tensor] = None
+    a: torch.Tensor, b: torch.Tensor, h0: Optional[torch.Tensor] = None, dim: int = -1
 ) -> torch.Tensor:
-    """All states of ``h_t = a_t * h_{t-1} + b_t`` along the last dimension.
+    """All states of ``h_t = a_t * h_{t-1} + b_t`` along dimension ``dim``.
+
+    On CUDA (with Triton) this runs a fused time-sequential, channel-parallel
+    kernel with a reverse-scan backward; elsewhere a Hillis-Steele scan.
 
     Args:
-        a: decays, shape ``(..., T)`` (broadcastable to ``b``).
-        b: inputs, shape ``(..., T)``.
-        h0: optional initial state ``(...)``; zero if omitted.
+        a: decays, broadcastable to ``b``.
+        b: inputs; the scanned dimension has length ``T``.
+        h0: optional initial state, ``b``'s shape without ``dim``; zero if omitted.
+        dim: the time dimension.
 
     Returns:
-        ``h`` with the shape of ``b``; ``h[..., -1]`` is the final state.
+        ``h`` with the shape of ``b``; its last entry along ``dim`` is the final state.
     """
     a = a.expand_as(b)
+    dim = dim % b.dim()
+    if b.shape[dim] > 0 and use_triton_for(a, b):
+        from unisignal.kernels.scan import fused_linear_scan
+
+        return fused_linear_scan(a, b, h0, dim)
+    if dim != b.dim() - 1:
+        out = linear_scan(a.movedim(dim, -1), b.movedim(dim, -1), h0, dim=-1)
+        return out.movedim(-1, dim)
     if h0 is not None:
         b = torch.cat([b[..., :1] + a[..., :1] * h0.unsqueeze(-1), b[..., 1:]], dim=-1)
     t = b.shape[-1]
