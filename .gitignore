@@ -223,3 +223,7 @@ unisignal/_ext/*.c
 # Training outputs
 checkpoints/
 results/
+
+# Internal planning notes (kept local, not published)
+DESIGN.md
+benchmarks/*.md

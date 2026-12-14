@@ -202,13 +202,11 @@ ruff check unisignal tests && ruff format --check unisignal tests
 CI ([.github/workflows/ci.yml](https://github.com/fnhirwa/unisignal/blob/main/.github/workflows/ci.yml)) runs:
 
 * lint
-* tests on Python 3.10–3.12 (Linux), plus macOS and Windows
+* tests on Python 3.10–3.13 (Linux), plus macOS and Windows
 * a job without the compiled extensions
 * a minimal-dependency install
 
 Wheels are built with cibuildwheel on tags. The docs are deployed to GitHub Pages from `main`.
-
-See [DESIGN.md](https://github.com/fnhirwa/unisignal/blob/main/DESIGN.md) for the architecture and roadmap.
 
 ## License
 
