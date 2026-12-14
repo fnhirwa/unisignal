@@ -48,8 +48,27 @@ single-threaded on macOS, and never fails the install.
 
 ## Releasing
 
-1. Update `version` in `pyproject.toml` and `unisignal/__init__.py`, and
-   update `CHANGELOG.md`.
-2. Tag `vX.Y.Z` and publish a GitHub release. `wheels.yml` builds the sdist
-   and wheels, smoke-tests the Linux wheel, and publishes to PyPI through
-   trusted publishing.
+The version lives only in `unisignal/__init__.py`; `pyproject.toml` reads it.
+
+One-time setup (repository owner):
+
+1. On [PyPI](https://pypi.org/manage/account/publishing/), add a pending
+   trusted publisher: project `unisignal`, owner `fnhirwa`, repository
+   `unisignal`, workflow `wheels.yml`, environment `pypi`. Do the same on
+   [TestPyPI](https://test.pypi.org/manage/account/publishing/) with
+   environment `testpypi`.
+2. In the GitHub repository settings, create the environments `pypi` and
+   `testpypi` (optionally with required reviewers for `pypi`).
+
+Each release:
+
+1. Bump `__version__` and move the `Unreleased` changelog entries under the
+   new version.
+2. Optional dry run: run the *Wheels* workflow manually with **testpypi**
+   ticked, then `pip install -i https://test.pypi.org/simple/
+   --extra-index-url https://pypi.org/simple unisignal`.
+3. Tag `vX.Y.Z` on `main`, push the tag, and publish a GitHub release for it.
+   `wheels.yml` checks that the tag matches the package version, builds the
+   sdist and wheels (CPython 3.10–3.13; Linux x86-64, macOS arm64,
+   Windows x86-64), smoke-tests the Linux wheel, and publishes to PyPI
+   through trusted publishing. No API tokens are stored.

@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [PEP 440](https://peps.python.org/pep-0440/).
 
-## [Unreleased] - 0.1.0a0
+## [Unreleased]
+
+## [0.1.0] - 2026-12-13
+
+First public release.
 
 ### Added
 - Core: tag system with compatibility checks, registries with tag injection,
@@ -56,3 +60,6 @@ All notable changes to this project are documented here. The format follows
 - `PatchTSTForecasterConfig(seq_length=...)`: use `context_length`. The
   alias still works (with a `DeprecationWarning`) and configs saved by older
   versions load without changes.
+
+[Unreleased]: https://github.com/fnhirwa/unisignal/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/fnhirwa/unisignal/releases/tag/v0.1.0

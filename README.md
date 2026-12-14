@@ -7,14 +7,21 @@ One set of abstractions for every domain: task-oriented base classes,
 a model registry with capability tags, domain-aware transforms and collation,
 an Accelerate-based trainer and Hugging Face Hub integration.
 
-**Status:** alpha (`0.1.0a0`). APIs may still change.
+**Status:** alpha (`0.1.0`). APIs may still change.
 
 ## Installation
 
 ```bash
-pip install -e .              # core: torch, numpy, scipy, safetensors
-pip install -e ".[train]"     # + accelerate (SignalTrainer)
-pip install -e ".[dev]"       # everything, plus test/lint tooling
+pip install unisignal                 # core: torch, numpy, scipy, safetensors
+pip install "unisignal[train,hub]"    # + accelerate (SignalTrainer), Hugging Face Hub
+```
+
+Prebuilt wheels (with the compiled MiniRocket kernel) are published for
+Python 3.10–3.13 on Linux x86-64, macOS arm64 and Windows x86-64. From source:
+
+```bash
+git clone https://github.com/fnhirwa/unisignal && cd unisignal
+pip install -e ".[dev]"               # everything, plus test/lint tooling
 ```
 
 Optional extras:
