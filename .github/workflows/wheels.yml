@@ -48,6 +48,9 @@ jobs:
           CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-*"
           CIBW_SKIP: "*-musllinux_* *-win32 *_i686"
           CIBW_ARCHS_MACOS: "arm64"
+          # glibc 2.28 / GCC 14: NumPy (needed for the Cython headers) has wheels
+          # here, so it is never compiled from source; torch requires 2.28 anyway
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           # torch is too heavy to install per wheel; the smoke job below covers it
           CIBW_TEST_SKIP: "*"
       - uses: actions/upload-artifact@v4
